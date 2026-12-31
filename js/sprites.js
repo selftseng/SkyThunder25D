@@ -261,7 +261,8 @@ export function createCloudTexture() {
 }
 
 /**
- * 真實機砲曳光彈（Tracer Round）光學貼圖：白熱彈芯 + 熾橘火焰尾跡漸層
+ * 真實機砲砲彈（Vulcan Cannon Shell）精細貼圖：
+ * 尖銳亮金彈頭 + 黃銅金屬彈身 + 緊緻橘紅推進火尾（清晰呈現一顆顆真實砲彈）
  */
 export function createTracerTexture() {
   const c = document.createElement('canvas');
@@ -270,38 +271,47 @@ export function createTracerTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 64, 192);
 
-  // 外層橘紅火焰拖尾
-  const outer = ctx.createLinearGradient(0, 12, 0, 188);
-  outer.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-  outer.addColorStop(0.18, 'rgba(255, 195, 65, 0.95)');
-  outer.addColorStop(0.55, 'rgba(255, 85, 20, 0.65)');
-  outer.addColorStop(1, 'rgba(255, 40, 0, 0)');
-
-  ctx.save();
-  ctx.translate(32, 0);
+  // 1. 尾端緊緻推進橘焰（不霧糊，收斂尖尾）
+  const tailGrad = ctx.createLinearGradient(0, 86, 0, 186);
+  tailGrad.addColorStop(0, 'rgba(255, 220, 110, 0.95)');
+  tailGrad.addColorStop(0.45, 'rgba(255, 95, 20, 0.78)');
+  tailGrad.addColorStop(1, 'rgba(255, 40, 0, 0)');
   ctx.beginPath();
-  ctx.moveTo(0, 8);
-  ctx.quadraticCurveTo(22, 40, 10, 186);
-  ctx.lineTo(-10, 186);
-  ctx.quadraticCurveTo(-22, 40, 0, 8);
+  ctx.moveTo(22, 86);
+  ctx.lineTo(42, 86);
+  ctx.lineTo(32, 186);
   ctx.closePath();
-  ctx.fillStyle = outer;
+  ctx.fillStyle = tailGrad;
   ctx.fill();
 
-  // 內層白熱金屬彈芯
-  const core = ctx.createLinearGradient(0, 14, 0, 130);
-  core.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  core.addColorStop(0.45, 'rgba(255, 245, 200, 0.95)');
-  core.addColorStop(1, 'rgba(255, 170, 50, 0)');
+  // 2. 真實金屬砲彈外殼（黃銅／赤金漸層 + 立體圓柱反光）
+  const shellGrad = ctx.createLinearGradient(18, 0, 46, 0);
+  shellGrad.addColorStop(0, '#9a3412');
+  shellGrad.addColorStop(0.28, '#fb923c');
+  shellGrad.addColorStop(0.5, '#fff7ed');
+  shellGrad.addColorStop(0.75, '#f97316');
+  shellGrad.addColorStop(1, '#7c2d12');
+
   ctx.beginPath();
-  ctx.moveTo(0, 14);
-  ctx.quadraticCurveTo(8, 36, 3, 135);
-  ctx.lineTo(-3, 135);
-  ctx.quadraticCurveTo(-8, 36, 0, 14);
+  ctx.moveTo(32, 8);               // 尖銳彈尖
+  ctx.quadraticCurveTo(44, 28, 43, 52);
+  ctx.lineTo(43, 92);              // 彈身底緣
+  ctx.lineTo(21, 92);
+  ctx.lineTo(21, 52);
+  ctx.quadraticCurveTo(20, 28, 32, 8);
   ctx.closePath();
-  ctx.fillStyle = core;
+  ctx.fillStyle = shellGrad;
   ctx.fill();
-  ctx.restore();
+
+  // 砲彈金屬邊框與彈帶環紋（讓每顆砲彈輪廓極致清晰）
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 245, 210, 0.92)';
+  ctx.stroke();
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(22, 54, 20, 8); // 紅色曳光彈識別環
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(29, 18, 6, 32); // 彈尖金屬高光條
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -309,7 +319,7 @@ export function createTracerTexture() {
 }
 
 /**
- * 真實高能離子直線雷射光束貼圖（高斯柔光外暈 + 純白高壓核心 + 能量脈衝）
+ * 銳利高能直射雷射光束段（去霧化！刀鋒般筆直純白核心 + 飽和電青銳邊）
  */
 export function createLaserBeamTexture() {
   const c = document.createElement('canvas');
@@ -318,28 +328,36 @@ export function createLaserBeamTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 64, 256);
 
-  // 橫向高斯光暈（左右柔邊 + 中央極亮白）
-  const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
-  hGrad.addColorStop(0, 'rgba(0, 210, 255, 0)');
-  hGrad.addColorStop(0.2, 'rgba(0, 225, 255, 0.55)');
-  hGrad.addColorStop(0.38, 'rgba(140, 250, 255, 0.92)');
+  // 極窄的電青外緣（不霧化擴散）
+  const hGrad = ctx.createLinearGradient(12, 0, 52, 0);
+  hGrad.addColorStop(0, 'rgba(0, 215, 255, 0)');
+  hGrad.addColorStop(0.18, 'rgba(0, 229, 255, 0.95)');
+  hGrad.addColorStop(0.32, 'rgba(180, 252, 255, 1)');
   hGrad.addColorStop(0.5, 'rgba(255, 255, 255, 1)');
-  hGrad.addColorStop(0.62, 'rgba(140, 250, 255, 0.92)');
-  hGrad.addColorStop(0.8, 'rgba(0, 225, 255, 0.55)');
-  hGrad.addColorStop(1, 'rgba(0, 210, 255, 0)');
+  hGrad.addColorStop(0.68, 'rgba(180, 252, 255, 1)');
+  hGrad.addColorStop(0.82, 'rgba(0, 229, 255, 0.95)');
+  hGrad.addColorStop(1, 'rgba(0, 215, 255, 0)');
 
+  // 銳利尖頭光束段輪廓
+  ctx.beginPath();
+  ctx.moveTo(32, 4);
+  ctx.lineTo(48, 22);
+  ctx.lineTo(48, 234);
+  ctx.lineTo(32, 252);
+  ctx.lineTo(16, 234);
+  ctx.lineTo(16, 22);
+  ctx.closePath();
   ctx.fillStyle = hGrad;
-  ctx.fillRect(0, 10, 64, 236);
+  ctx.fill();
 
-  // 頭尾柔和淡出
-  ctx.globalCompositeOperation = 'destination-in';
-  const vMask = ctx.createLinearGradient(0, 0, 0, 256);
-  vMask.addColorStop(0, 'rgba(255,255,255,0)');
-  vMask.addColorStop(0.12, 'rgba(255,255,255,1)');
-  vMask.addColorStop(0.85, 'rgba(255,255,255,1)');
-  vMask.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = vMask;
-  ctx.fillRect(0, 0, 64, 256);
+  // 中央極亮純白刀鋒核心線
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(28, 12, 8, 232);
+
+  // 兩側極細電青能量導軌邊線（強化雷射銳利科技感）
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.95)';
+  ctx.fillRect(19, 26, 2, 204);
+  ctx.fillRect(43, 26, 2, 204);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

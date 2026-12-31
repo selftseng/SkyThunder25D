@@ -10,6 +10,7 @@ import { WeaponSystem } from './weapons.js';
 import { PlayerFighter } from './player.js';
 import { EnemyDirector } from './enemies.js';
 import {
+  createArmorTexture,
   createExplosionSpriteSheet,
   createBuildingFacadeMaps,
   createHelipadTexture,
@@ -447,7 +448,7 @@ class TerrainManager {
 
     this._buildStageChunks('city');
     this._buildClouds();
-    this.setStage('city', 'night');
+    this.setStage('city', 'day');
   }
 
   _getStageTexture(stageKey) {
@@ -588,10 +589,13 @@ class TerrainManager {
       this.bldgMaterials = [bldgMatA, bldgMatB];
     }
 
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.85, metalness: 0.1 });
-    const bunkerMat = new THREE.MeshStandardMaterial({ color: 0x786851, roughness: 0.75, metalness: 0.25 });
-    const navalMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.65 });
-    const alienMat = new THREE.MeshStandardMaterial({ color: 0x1e1636, roughness: 0.3, metalness: 0.8 });
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.9, metalness: 0.05 });
+    const bunkerMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#8d7b60', '#5c4e3a', true), roughness: 0.85, metalness: 0.18 });
+    const siloMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#9aa5b1', '#dc2626', false), roughness: 0.52, metalness: 0.45 });
+    const navalMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#475569', '#38bdf8', true), roughness: 0.5, metalness: 0.55 });
+    const alienMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#1e1636', '#c026d3', false), roughness: 0.38, metalness: 0.65 });
+    const treeDarkMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.92 });
+    const treeLightMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.88 });
 
     for (let i = 0; i < WORLD.CHUNK_COUNT; i++) {
       const chunk = new THREE.Group();
@@ -649,68 +653,89 @@ class TerrainManager {
           chunk.add(pylon, ring);
         }
       } else if (stageKey === 'desert') {
-        // 第 3 關：沙漠軍事基地（掩體機庫、儲油槽、沙丘岩石）
-        for (const [bx, bz] of [[-11.2, -10], [-10.5, 6], [11.0, -5], [10.8, 10]]) {
-          const hangar = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.0, 5.2), bunkerMat);
-          hangar.position.set(bx, 1.0, bz);
-          hangar.castShadow = true;
-          chunk.add(hangar);
+        // 第 3 關：寫實沙漠軍事基地（拱頂強化機堡、帶警示紋金屬儲油槽、雷達塔與岩層沙丘）
+        for (const [bx, bz] of [[-11.2, -10], [-10.6, 6], [11.0, -5], [10.8, 10]]) {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.3, 5.2), bunkerMat);
+          base.position.set(bx, 0.65, bz);
+          const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 5.0, 10, 1, false, 0, Math.PI), bunkerMat);
+          arch.rotation.z = Math.PI / 2;
+          arch.rotation.y = Math.PI / 2;
+          arch.position.set(bx, 1.25, bz);
+          chunk.add(base, arch);
         }
-        for (const [ox, oz] of [[-8.5, -2], [-8.5, 1], [8.8, -11], [8.8, -8]]) {
-          const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.8, 12), acUnitMat);
-          silo.position.set(ox, 0.9, oz);
-          silo.castShadow = true;
-          chunk.add(silo);
+        for (const [ox, oz] of [[-8.6, -2.5], [-8.6, 0.8], [8.8, -11], [8.8, -7.8]]) {
+          const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.9, 14), siloMat);
+          silo.position.set(ox, 0.95, oz);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 0.25, 14), roofConcreteMat);
+          cap.position.set(ox, 2.0, oz);
+          chunk.add(silo, cap);
         }
         for (const [rx, rz] of [[-12.0, 14], [12.0, 3]]) {
-          const dune = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.9, 6), sandMat);
-          dune.position.set(rx, 0.95, rz);
-          chunk.add(dune);
+          const mesa = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.8, 1.8, 7), sandMat);
+          mesa.position.set(rx, 0.9, rz);
+          chunk.add(mesa);
         }
       } else if (stageKey === 'maglev') {
-        // 第 4 關：賽博龐克高空磁浮軌道（兩側全息霓虹塔＋發光磁浮高架導軌）
+        // 第 4 關：賽博龐克高空磁浮軌道（兩側發光玻璃摩天塔＋全息霓虹冠）
+        const cyberFacade = createBuildingFacadeMaps('#1b2440');
+        const cyberMat = new THREE.MeshStandardMaterial({
+          map: cyberFacade.map, emissive: 0xffffff, emissiveMap: cyberFacade.emissiveMap, emissiveIntensity: 1.2, roughness: 0.45, metalness: 0.5,
+        });
         for (const [mx, mz, isCyan] of [[-11.2, -12, true], [-10.8, 4, false], [11.2, -4, false], [10.8, 12, true]]) {
-          const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 6.2, 3.6), alienMat);
-          tower.position.set(mx, 3.1, mz);
-          const holo = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 3.8), isCyan ? neonCyanMat : neonMagentaMat);
-          holo.position.set(mx, 5.6, mz);
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.0, 3.8), cyberMat);
+          tower.position.set(mx, 3.0, mz);
+          const holo = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.22, 3.95), isCyan ? neonCyanMat : neonMagentaMat);
+          holo.position.set(mx, 5.5, mz);
           chunk.add(tower, holo);
         }
       } else if (stageKey === 'jungle') {
-        // 第 5 關：暴風雨熱帶叢林峽谷（巨型雨林樹冠海＋深色峽谷岩壁）
-        for (const [jx, jz] of [[-11.5, -12], [-9.2, -5], [-11.0, 3], [-9.5, 11], [11.2, -10], [9.4, -2], [11.4, 6], [9.2, 13]]) {
-          const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2, 0), treeMat);
-          canopy.position.set(jx, 1.6, jz);
-          canopy.castShadow = true;
-          chunk.add(canopy);
+        // 第 5 關：暴風雨熱帶叢林峽谷（多層錯落有機樹冠海＋粗壯樹幹）
+        for (const [jx, jz] of [[-11.4, -12], [-9.2, -5], [-11.0, 3], [-9.4, 11], [11.2, -10], [9.4, -2], [11.4, 6], [9.2, 13]]) {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.8, 6), trunkMat);
+          trunk.position.set(jx, 0.9, jz);
+          const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 9, 7), treeDarkMat);
+          c1.scale.set(1.1, 0.68, 1.1);
+          c1.position.set(jx, 1.9, jz);
+          const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 8, 6), treeLightMat);
+          c2.scale.set(1.1, 0.72, 1.0);
+          c2.position.set(jx + 0.75, 2.35, jz - 0.55);
+          chunk.add(trunk, c1, c2);
         }
       } else if (stageKey === 'volcano') {
-        // 第 6 關：火山熔岩地熱工廠（暗黑玄武岩柱＋發光橘紅岩漿排氣口）
-        const basaltMat = new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.9 });
+        // 第 6 關：火山熔岩地熱工廠（層狀玄武岩柱＋底部熾熱岩漿環＋鋼構塔）
+        const basaltMat = new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.92, metalness: 0.1 });
         const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
         for (const [vx, vz] of [[-11.2, -10], [-10.2, 5], [11.0, -4], [10.6, 11]]) {
-          const rock = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.2, 6), basaltMat);
-          rock.position.set(vx, 2.1, vz);
-          const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.4, 8), lavaMat);
-          glow.position.set(vx * 0.78, 0.25, vz + 2.5);
-          chunk.add(rock, glow);
+          const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.6, 3.8, 7), basaltMat);
+          rock.position.set(vx, 1.9, vz);
+          const subRock = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.5, 2.2, 6), basaltMat);
+          subRock.position.set(vx * 0.85, 1.1, vz + 1.8);
+          const glow = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.22, 6, 12), lavaMat);
+          glow.rotation.x = Math.PI / 2;
+          glow.position.set(vx * 0.85, 0.15, vz + 1.8);
+          chunk.add(rock, subRock, glow);
         }
       } else if (stageKey === 'glacier') {
-        // 第 7 關：極地冰川破冰基地（輕量高反光冰藍晶峰）
-        const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.18, metalness: 0.35 });
+        // 第 7 關：極地冰川破冰基地（簇生主副冰峰＋極地雷達圓頂）
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xcbeafe, roughness: 0.22, metalness: 0.28 });
         for (const [gx, gz] of [[-11.4, -11], [-10.4, 6], [11.2, -6], [10.8, 10]]) {
-          const spire = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 5), iceMat);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.6, 5), iceMat);
           spire.position.set(gx, 2.3, gz);
-          chunk.add(spire);
+          const sideSpire = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 5), iceMat);
+          sideSpire.position.set(gx * 0.84, 1.3, gz + 1.5);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), siloMat);
+          dome.position.set(gx * 0.78, 0.5, gz - 1.6);
+          chunk.add(spire, sideSpire, dome);
         }
       } else {
-        // 第 8 關：黑洞邊緣星際戰艦墳場（漂浮星艦殘骸＋發光異星方尖碑）
+        // 第 8 關：黑洞邊緣星際戰艦墳場（裝甲貼圖破損星艦殘骸＋發光方尖碑）
         for (const [ax, az, isCyan] of [[-11.2, -10, true], [-10.5, 6, false], [11.2, -6, false], [10.6, 10, true]]) {
-          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 5.8, 6), alienMat);
-          spire.position.set(ax, 2.9, az);
-          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), isCyan ? neonCyanMat : neonMagentaMat);
-          crystal.position.set(ax, 6.2, az);
-          chunk.add(spire, crystal);
+          const hullWreck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 5.2), alienMat);
+          hullWreck.position.set(ax, 1.2, az);
+          hullWreck.rotation.set(0.18, 0.35, -0.22);
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), isCyan ? neonCyanMat : neonMagentaMat);
+          crystal.position.set(ax, 2.5, az);
+          chunk.add(hullWreck, crystal);
         }
       }
 
@@ -818,7 +843,7 @@ class SkyThunderGame {
     this.container = document.getElementById('canvas-container');
     this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover' | 'clear'
     this.twoPlayerMode = false;
-    this.cityTheme = 'night';
+    this.cityTheme = 'day'; // 預設為日間寫實模式
     this.difficultyId = 'normal'; // 'easy' | 'normal' | 'hard'
     this.currentStageIdx = 0; // 0..3
     this.selectedFighterId = FIGHTER_ROSTER[0].id;

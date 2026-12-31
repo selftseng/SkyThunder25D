@@ -54,14 +54,30 @@ class PlasmaBeam {
     this.arcLine = new THREE.Line(
       this.arcGeo,
       new THREE.LineBasicMaterial({
-        color: 0xf5d0fe,
+        color: 0xffffff,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.98,
         blending: THREE.AdditiveBlending,
       })
     );
     this.arcLine.visible = false;
     this.arcLine.frustumCulled = false;
+
+    // 第二條反向高壓青藍電流弧線（強化真實高壓電擊感！）
+    this.arcGeo2 = new THREE.BufferGeometry();
+    this.arcPositions2 = new Float32Array((PLASMA_SEGMENTS + 1) * 3);
+    this.arcGeo2.setAttribute('position', new THREE.BufferAttribute(this.arcPositions2, 3));
+    this.arcLine2 = new THREE.Line(
+      this.arcGeo2,
+      new THREE.LineBasicMaterial({
+        color: 0x38f2ff,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.arcLine2.visible = false;
+    this.arcLine2.frustumCulled = false;
 
     // 末端星芒電漿吸附光暈精靈
     this.impactSprite = new THREE.Sprite(
@@ -77,7 +93,7 @@ class PlasmaBeam {
     this.impactSprite.scale.set(2.4, 2.4, 1);
     this.impactSprite.visible = false;
 
-    scene.add(this.outerMesh, this.innerMesh, this.arcLine, this.impactSprite);
+    scene.add(this.outerMesh, this.innerMesh, this.arcLine, this.arcLine2, this.impactSprite);
   }
 
   _createRibbonGeometry() {
@@ -101,6 +117,7 @@ class PlasmaBeam {
     this.outerMesh.visible = false;
     this.innerMesh.visible = false;
     this.arcLine.visible = false;
+    this.arcLine2.visible = false;
     this.impactSprite.visible = false;
   }
 
@@ -108,36 +125,40 @@ class PlasmaBeam {
     this.outerMesh.visible = true;
     this.innerMesh.visible = true;
     this.arcLine.visible = true;
+    this.arcLine2.visible = true;
 
     const y = WORLD.AIR_Y + 0.08;
-    this._writeRibbon(this.outerGeo, sx, sz, cx, cz, ex, ez, width, y, time, phaseOffset, 0.32);
-    this._writeRibbon(this.innerGeo, sx, sz, cx, cz, ex, ez, width * 0.36, y + 0.05, time, phaseOffset + 1.7, 0.18);
-    this._writeArcLine(sx, sz, cx, cz, ex, ez, y + 0.1, time, phaseOffset);
+    // 收細主電漿絲帶＋強烈雙條高壓電弧，呈現真實高壓電流劈啪放電感
+    this._writeRibbon(this.outerGeo, sx, sz, cx, cz, ex, ez, width * 0.78, y, time, phaseOffset, 0.24);
+    this._writeRibbon(this.innerGeo, sx, sz, cx, cz, ex, ez, width * 0.26, y + 0.05, time, phaseOffset + 1.7, 0.14);
+    this._writeArcLine(this.arcPositions, this.arcGeo, sx, sz, cx, cz, ex, ez, y + 0.1, time, phaseOffset, 0.78);
+    this._writeArcLine(this.arcPositions2, this.arcGeo2, sx, sz, cx, cz, ex, ez, y + 0.12, time, phaseOffset + 3.14, -0.92);
 
     if (isLocked) {
       this.impactSprite.visible = true;
-      this.impactSprite.position.set(ex, y + 0.12, ez);
-      const pulse = 2.0 + Math.sin(time * 48 + phaseOffset) * 0.65;
+      this.impactSprite.position.set(ex, y + 0.14, ez);
+      const pulse = 1.85 + Math.sin(time * 62 + phaseOffset) * 0.75;
       this.impactSprite.scale.set(pulse, pulse, 1);
     } else {
       this.impactSprite.visible = false;
     }
   }
 
-  _writeArcLine(sx, sz, cx, cz, ex, ez, y, time, phase) {
-    const arr = this.arcPositions;
+  _writeArcLine(arr, geo, sx, sz, cx, cz, ex, ez, y, time, phase, amp) {
+    // 使用離散時間跳動（30Hz 階梯感），模擬真實高壓電弧瞬間折線擊穿感
+    const snapT = Math.floor(time * 32) * 0.37;
     for (let i = 0; i <= PLASMA_SEGMENTS; i++) {
       const t = i / PLASMA_SEGMENTS;
       const inv = 1 - t;
       let px = inv * inv * sx + 2 * inv * t * cx + t * t * ex;
       let pz = inv * inv * sz + 2 * inv * t * cz + t * t * ez;
       const env = Math.sin(t * Math.PI);
-      const jagged = (Math.sin(t * 47 + time * 68 + phase) + Math.cos(t * 23 - time * 52)) * 0.4 * env;
-      arr[i * 3] = px + jagged;
-      arr[i * 3 + 1] = y + Math.sin(t * 35 + time * 50) * 0.1 * env;
+      const spike = Math.sin(i * 2.7 + snapT * 11 + phase) * 0.6 + Math.cos(i * 4.3 - snapT * 17 + phase) * 0.4;
+      arr[i * 3] = px + spike * amp * env;
+      arr[i * 3 + 1] = y + Math.sin(i * 3.1 + snapT * 13) * 0.14 * env;
       arr[i * 3 + 2] = pz;
     }
-    this.arcGeo.attributes.position.needsUpdate = true;
+    geo.attributes.position.needsUpdate = true;
   }
 
   _writeRibbon(geo, sx, sz, cx, cz, ex, ez, halfWidth, y, time, phase, jitterAmp) {
@@ -462,9 +483,10 @@ export class WeaponSystem {
       b.beamMesh.visible = true;
       b.missileGroup.visible = false;
       b.beamMat.map = this.tracerTex;
+      b.beamMat.blending = THREE.NormalBlending; // 讓實體黃銅砲彈在日間明亮背景也極度清晰立體！
       b.beamMat.color.setHex(0xffffff);
       b.beamMat.needsUpdate = true;
-      b.beamMesh.scale.set(0.62, 1, 2.35);
+      b.beamMesh.scale.set(0.56, 1, 1.85);
       b.mesh.position.set(b.x, WORLD.AIR_Y + 0.04, b.z);
       b.mesh.rotation.set(0, -ang, 0);
     }
@@ -502,9 +524,10 @@ export class WeaponSystem {
       b.beamMesh.visible = true;
       b.missileGroup.visible = false;
       b.beamMat.map = this.laserTex;
+      b.beamMat.blending = THREE.NormalBlending; // 銳利實心光束段，日間與夜間皆不霧化過曝！
       b.beamMat.color.setHex(0xffffff);
       b.beamMat.needsUpdate = true;
-      b.beamMesh.scale.set(width * 2.5, 1, 5.2);
+      b.beamMesh.scale.set(width * 1.45, 1, 4.8);
       b.mesh.position.set(b.x, WORLD.AIR_Y + 0.04, b.z);
       b.mesh.rotation.set(0, 0, 0);
     }
