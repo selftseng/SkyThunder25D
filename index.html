@@ -63,10 +63,26 @@
         <div class="warning-stripe"></div>
       </div>
 
-      <!-- 右下角拇指熱區：集束炸彈按鈕 -->
+      <!-- 左下角拇指熱區：半透明炸彈浮雕按鈕（無英文，純立體浮雕圖示＋剩餘數角標） -->
       <button id="btn-bomb" class="bomb-btn" aria-label="施放集束炸彈">
-        <span class="bomb-ring"></span>
-        <span class="bomb-label">BOMB</span>
+        <svg class="bomb-emboss-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="bombMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+              <stop offset="50%" stop-color="#cbd5e1" stop-opacity="0.82" />
+              <stop offset="100%" stop-color="#64748b" stop-opacity="0.78" />
+            </linearGradient>
+          </defs>
+          <!-- 空投戰術集束炸彈浮雕輪廓（彈體＋尾翼＋引信頭） -->
+          <g transform="rotate(-42 32 32)">
+            <path d="M22 14 L42 14 L38 22 L26 22 Z" fill="url(#bombMetal)" />
+            <rect x="29" y="10" width="6" height="5" rx="1" fill="url(#bombMetal)" />
+            <path d="M25 22 C22 27 22 41 28 49 L32 54 L36 49 C42 41 42 27 39 22 Z" fill="url(#bombMetal)" />
+            <path d="M25 32 L39 32" stroke="rgba(15,23,42,0.55)" stroke-width="2.5" />
+            <path d="M26 38 L38 38" stroke="rgba(15,23,42,0.45)" stroke-width="2" />
+            <ellipse cx="29" cy="29" rx="2.2" ry="5.5" fill="rgba(255,255,255,0.55)" />
+          </g>
+        </svg>
         <span id="bomb-btn-count" class="bomb-count">3</span>
       </button>
 
@@ -84,12 +100,13 @@
       <div class="hero-stage">
         <div class="hero-header">
           <h1 class="hero-title">SKY<span>THUNDER</span></h1>
-          <div class="hero-sub">雷霆戰域・八大戰區制空作戰</div>
+          <div class="hero-sub"><span></span>雷霆戰域・八大戰區制空作戰<span></span></div>
         </div>
 
         <div class="tactical-dock">
-          <!-- 01 機庫檢視窗（滿版寫實立繪） -->
+          <!-- 機庫檢視窗（黃金飽滿比例寫實立繪） -->
           <div class="dock-section">
+            <div class="dock-mini-title">出擊機體</div>
             <div id="fighter-cards" class="fighter-cards" role="radiogroup" aria-label="選擇戰機"></div>
             <!-- 上下兩列：上列機型＋初始武器、下列 SPD/PWR/RNG 三條數值 -->
             <div id="fighter-detail" class="fighter-detail-strip">
@@ -105,8 +122,9 @@
             </div>
           </div>
 
-          <!-- 關卡與難度（真實戰機座艙拉絲金屬物理按鍵） -->
+          <!-- 戰區與難度（真實戰機座艙拉絲金屬物理按鍵） -->
           <div class="dock-section">
+            <div class="dock-mini-title">作戰戰區與難度</div>
             <div class="cockpit-grid four-col" role="radiogroup" aria-label="出擊關卡">
               <button class="cockpit-btn toggle-btn active" data-stage="0">S1 都市</button>
               <button class="cockpit-btn toggle-btn" data-stage="1">S2 高空</button>
