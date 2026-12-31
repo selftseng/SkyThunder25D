@@ -28,8 +28,8 @@ export const PLAYER_CFG = {
   MODEL_SCALE: 0.62,
   // 鍵盤移動速度
   KEY_SPEED: 17.5,
-  // 觸控/滑鼠跟隨平滑係數
-  TOUCH_LERP: 24.0,
+  // 觸控/滑鼠跟隨平滑係數（高跟手度、低延遲）
+  TOUCH_LERP: 28.0,
   // 初始殘機與炸彈
   START_LIVES: 3,
   START_BOMBS: 3,

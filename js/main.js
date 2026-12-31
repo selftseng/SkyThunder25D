@@ -1176,12 +1176,12 @@ class SkyThunderGame {
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
 
-      // 依容器尺寸換算靈敏度（手機單手滑動約半個螢幕寬即可橫跨全戰場）
+      // 依容器尺寸換算高靈敏度（手機單手拇指輕滑約半個螢幕範圍即可涵蓋全戰場）
       const rect = shell.getBoundingClientRect();
-      const worldSpanX = (WORLD.MAX_X - WORLD.MIN_X) * 1.15;
-      const worldSpanZ = (WORLD.MAX_Z - WORLD.MIN_Z) * 1.05;
-      this.p1.targetX += (dx / Math.max(240, rect.width)) * worldSpanX;
-      this.p1.targetZ += (dy / Math.max(400, rect.height)) * worldSpanZ;
+      const worldSpanX = (WORLD.MAX_X - WORLD.MIN_X) * 1.9;
+      const worldSpanZ = (WORLD.MAX_Z - WORLD.MIN_Z) * 1.75;
+      this.p1.targetX += (dx / Math.max(220, rect.width)) * worldSpanX;
+      this.p1.targetZ += (dy / Math.max(360, rect.height)) * worldSpanZ;
     });
 
     const endPointer = (e) => {
