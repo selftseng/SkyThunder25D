@@ -23,42 +23,32 @@
 
     <!-- 遊戲中 HUD 覆蓋層 -->
     <div id="hud" class="hidden">
-      <!-- 頂部狀態列 -->
+      <!-- 頂部極簡狀態列（僅呈現 1P 狀態，極小化不遮擋戰場） -->
       <div class="hud-top">
-        <!-- 1P 狀態區 -->
         <div class="player-hud p1-hud">
-          <div class="hud-label">1P <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span></div>
-          <div id="p1-score" class="hud-score">000000</div>
+          <div class="hud-row-main">
+            <span id="p1-score" class="hud-score">000000</span>
+            <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span>
+            <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
+          </div>
           <div class="hud-icons">
             <span class="icon-group" title="殘機">✈ <span id="p1-lives">3</span></span>
             <span class="icon-group" title="集束炸彈">💣 <span id="p1-bombs">3</span></span>
-            <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
           </div>
         </div>
 
-        <!-- 2P 友軍狀態區（雙人模式顯示） -->
-        <div id="p2-hud" class="player-hud p2-hud hidden">
-          <div class="hud-label">2P AI <span id="p2-weapon-badge" class="weapon-badge weapon-blue">LASER Lv1</span></div>
-          <div id="p2-score" class="hud-score">000000</div>
-          <div class="hud-icons">
-            <span class="icon-group" title="殘機">✈ <span id="p2-lives">3</span></span>
-            <span class="icon-group" title="集束炸彈">💣 <span id="p2-bombs">3</span></span>
-            <span id="p2-sub-badge" class="sub-badge hidden">H1</span>
-          </div>
-        </div>
-
-        <!-- 右上角控制小圖示 -->
+        <!-- 右上角橫排精巧控制小圖示 -->
         <div class="hud-controls">
           <button id="btn-mute" class="icon-btn" aria-label="切換音效" title="切換音效">🔊</button>
           <button id="btn-pause" class="icon-btn" aria-label="暫停遊戲" title="暫停遊戲">⏸</button>
         </div>
       </div>
 
-      <!-- Boss 血條 -->
+      <!-- 極簡纖細 Boss 血條 -->
       <div id="boss-hud" class="boss-hud hidden">
         <div class="boss-title">
           <span id="boss-name">IRON STRIDER MK-I</span>
-          <span id="boss-phase-tag" class="boss-phase-tag">外圍砲台護盾啟動</span>
+          <span id="boss-phase-tag" class="boss-phase-tag">階段 1</span>
         </div>
         <div class="boss-bar-track">
           <div id="boss-hp-fill" class="boss-bar-fill"></div>

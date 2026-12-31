@@ -1110,7 +1110,7 @@ class SkyThunderGame {
       const is2p = btn.dataset.mode === '2p';
       btn.classList.toggle('active', is2p === enabled);
     });
-    this.ui.p2Hud.classList.toggle('hidden', !enabled);
+    this.ui.p2Hud?.classList.toggle('hidden', true);
 
     // 若已在遊戲或暫停中即時切換 2P 友軍
     if (this.state === 'playing' || this.state === 'paused') {
@@ -1276,7 +1276,7 @@ class SkyThunderGame {
     this.ui.bossHud.classList.add('hidden');
     this.ui.warningBanner.classList.add('hidden');
     this.ui.hud.classList.remove('hidden');
-    this.ui.p2Hud.classList.toggle('hidden', !this.twoPlayerMode);
+    this.ui.p2Hud?.classList.add('hidden');
 
     this.audio.startBGM('stage');
     this._updateHUD();
@@ -1459,9 +1459,6 @@ class SkyThunderGame {
 
   _updateHUD() {
     this._syncPlayerHud(this.p1, this.ui.p1Score, this.ui.p1Lives, this.ui.p1Bombs, this.ui.p1Weapon, this.ui.p1Sub);
-    if (this.twoPlayerMode) {
-      this._syncPlayerHud(this.p2, this.ui.p2Score, this.ui.p2Lives, this.ui.p2Bombs, this.ui.p2Weapon, this.ui.p2Sub);
-    }
 
     this.ui.bombBtnCount.textContent = String(this.p1.bombs);
     this.ui.bombBtn.classList.toggle('disabled', this.p1.bombs <= 0 || this.p1.bombCooldown > 0 || !this.p1.alive);
