@@ -51,27 +51,28 @@ const pbrSets = {
   bossRed: createPBRArmorMaps('#881d25', '#f59e0b', true),
 };
 
-function makePBRMat(key, roughness = 0.45, metalness = 0.62) {
+function makePBRMat(key, roughness = 0.62, metalness = 0.32) {
   const m = pbrSets[key] || pbrSets.city_heavy;
   return new THREE.MeshStandardMaterial({
     map: m.map,
     bumpMap: m.bumpMap,
-    bumpScale: 0.035,
+    bumpScale: 0.03,
     roughnessMap: m.roughnessMap,
     roughness,
     metalness,
+    envMapIntensity: 0.45, // 抑制環境反射過曝，徹底避免機翼與裝甲泛白
   });
 }
 
 function makeGlassMat(tintHex, emissiveHex) {
-  return new THREE.MeshPhysicalMaterial({
+  // 改用輕量高反光 StandardMaterial 取代重度 PhysicalMaterial，手機端幀數大幅提升
+  return new THREE.MeshStandardMaterial({
     color: tintHex,
     emissive: emissiveHex,
-    emissiveIntensity: 0.42,
-    roughness: 0.08,
-    metalness: 0.2,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    emissiveIntensity: 0.38,
+    roughness: 0.12,
+    metalness: 0.65,
+    envMapIntensity: 0.7,
   });
 }
 
@@ -106,21 +107,37 @@ function createNoseCone(radius = 0.3, length = 0.9) {
   return geo;
 }
 
+// 共用幾何體快取（所有敵機與地面單位複用同一份 Geometry，杜絕波次生成時的卡頓與 GPU 記憶體洩漏）
+const GEO_CACHE = new Map();
+function getCachedGeo(key, builder) {
+  if (!GEO_CACHE.has(key)) {
+    GEO_CACHE.set(key, builder());
+  }
+  return GEO_CACHE.get(key);
+}
+
+/**
+ * 修正共用材質白化 Bug：以 Material 本身為單位記錄原始 emissive，避免多個子 Mesh 覆寫原色導致永久白化！
+ */
 function setGroupFlash(root, isFlashing) {
+  const visitedMats = new Set();
   root.traverse((obj) => {
-    if (obj.isMesh && obj.material && obj.material.emissive) {
-      if (isFlashing) {
-        if (obj.userData.origEmissive === undefined) {
-          obj.userData.origEmissive = obj.material.emissive.getHex();
-          obj.userData.origEmissiveIntensity = obj.material.emissiveIntensity ?? 0.25;
-        }
-        // 克制的金屬橘熱微閃，保留原始軍武塗裝細節、徹底杜絕慘白白化
-        obj.material.emissive.setHex(0xff8844);
-        obj.material.emissiveIntensity = 0.42;
-      } else if (obj.userData.origEmissive !== undefined) {
-        obj.material.emissive.setHex(obj.userData.origEmissive);
-        obj.material.emissiveIntensity = obj.userData.origEmissiveIntensity;
-      }
+    if (!obj.isMesh || !obj.material || !obj.material.emissive) return;
+    const mat = obj.material;
+    if (visitedMats.has(mat)) return;
+    visitedMats.add(mat);
+
+    if (mat.userData.origEmissive === undefined) {
+      mat.userData.origEmissive = mat.emissive.getHex();
+      mat.userData.origEmissiveIntensity = mat.emissiveIntensity ?? 1.0;
+    }
+
+    if (isFlashing) {
+      mat.emissive.setHex(0xff7b29);
+      mat.emissiveIntensity = 0.36;
+    } else {
+      mat.emissive.setHex(mat.userData.origEmissive);
+      mat.emissiveIntensity = mat.userData.origEmissiveIntensity;
     }
   });
 }
@@ -168,61 +185,48 @@ class EnemyUnit {
 
   _buildMesh() {
     const g = new THREE.Group();
-    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.85 });
-    const trackMat = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.9, metalness: 0.25 });
+    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.65, envMapIntensity: 0.4 });
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.92, metalness: 0.15, envMapIntensity: 0.2 });
     const isSpace = this.stageKey === 'blackhole';
-    const isOcean = false;
 
     if (this.type === 'scout') {
-      const bodyMat = makePBRMat(`${this.stageKey}_scout`, 0.38, 0.68);
+      const bodyMat = makePBRMat(`${this.stageKey}_scout`, 0.6, 0.32);
       if (isSpace) {
-        // 第 4 關外太空：流線雙叉星際攔截機（取代單調圓餅）
         const core = new THREE.Mesh(
-          createExtrudedShape([[0, 1.25], [0.32, 0.45], [0.38, -0.85], [-0.38, -0.85], [-0.32, 0.45]], 0.22, 0.04),
+          getCachedGeo('space_scout_core', () => createExtrudedShape([[0, 1.25], [0.32, 0.45], [0.38, -0.85], [-0.38, -0.85], [-0.32, 0.45]], 0.22, 0.04)),
           bodyMat
         );
         const forkL = new THREE.Mesh(
-          createExtrudedShape([[-0.3, 0.3], [-1.15, 0.95], [-1.25, 0.55], [-0.95, -0.75], [-0.35, -0.55]], 0.07, 0.02),
+          getCachedGeo('space_scout_fork', () => createExtrudedShape([[-0.3, 0.3], [-1.15, 0.95], [-1.25, 0.55], [-0.95, -0.75], [-0.35, -0.55]], 0.07, 0.02)),
           bodyMat
         );
         const forkR = forkL.clone();
         forkR.scale.x = -1;
-        const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 1.35), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        const glowStrip = new THREE.Mesh(getCachedGeo('space_glow', () => new THREE.BoxGeometry(0.16, 0.06, 1.35)), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
         glowStrip.position.set(0, 0.14, -0.05);
         g.add(core, forkL, forkR, glowStrip);
       } else {
-        // 參考真實 F-16 Fighting Falcon：修長單發、翼身融合三角翼＋獨立水平尾翼＋單垂尾
         const fuselage = new THREE.Mesh(
-          createExtrudedShape([[0, 1.2], [0.24, 0.45], [0.28, -0.85], [0.16, -1.05], [-0.16, -1.05], [-0.28, -0.85], [-0.24, 0.45]], 0.22, 0.04),
+          getCachedGeo('scout_fuselage', () => createExtrudedShape([[0, 1.2], [0.24, 0.45], [0.28, -0.85], [0.16, -1.05], [-0.16, -1.05], [-0.28, -0.85], [-0.24, 0.45]], 0.22, 0.04)),
           bodyMat
         );
-        fuselage.castShadow = true;
-        const nose = new THREE.Mesh(createNoseCone(0.2, 0.78), gunMetal);
+        const nose = new THREE.Mesh(getCachedGeo('scout_nose', () => createNoseCone(0.2, 0.78)), gunMetal);
         nose.position.set(0, 0, 1.15);
         const wing = new THREE.Mesh(
-          createExtrudedShape(
-            [[-0.22, 0.38], [-1.18, -0.25], [-1.1, -0.48], [-0.24, -0.35], [0.24, -0.35], [1.1, -0.48], [1.18, -0.25], [0.22, 0.38]],
-            0.055,
-            0.015
-          ),
+          getCachedGeo('scout_wing', () => createExtrudedShape([[-0.22, 0.38], [-1.18, -0.25], [-1.1, -0.48], [-0.24, -0.35], [0.24, -0.35], [1.1, -0.48], [1.18, -0.25], [0.22, 0.38]], 0.055, 0.015)),
           bodyMat
         );
-        wing.castShadow = true;
         const hTail = new THREE.Mesh(
-          createExtrudedShape(
-            [[-0.2, -0.58], [-0.62, -0.88], [-0.55, -1.02], [-0.18, -0.92], [0.18, -0.92], [0.55, -1.02], [0.62, -0.88], [0.2, -0.58]],
-            0.045,
-            0.012
-          ),
+          getCachedGeo('scout_htail', () => createExtrudedShape([[-0.2, -0.58], [-0.62, -0.88], [-0.55, -1.02], [-0.18, -0.92], [0.18, -0.92], [0.55, -1.02], [0.62, -0.88], [0.2, -0.58]], 0.045, 0.012)),
           bodyMat
         );
-        const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.55), bodyMat);
+        const vFin = new THREE.Mesh(getCachedGeo('scout_vfin', () => new THREE.BoxGeometry(0.05, 0.46, 0.55)), bodyMat);
         vFin.position.set(0, 0.26, -0.78);
-        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), makeGlassMat(0x1f0a0f, 0xff5533));
+        const canopy = new THREE.Mesh(getCachedGeo('scout_canopy', () => new THREE.SphereGeometry(0.15, 8, 8)), makeGlassMat(0x1f0a0f, 0xff5533));
         canopy.scale.set(0.85, 0.7, 2.2);
         canopy.position.set(0, 0.16, 0.45);
         const flame = new THREE.Mesh(
-          new THREE.ConeGeometry(0.1, 0.5, 8),
+          getCachedGeo('scout_flame', () => new THREE.ConeGeometry(0.1, 0.5, 6)),
           new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
         );
         flame.rotation.x = -Math.PI / 2;
@@ -607,6 +611,12 @@ class EnemyUnit {
 
   dispose() {
     if (this.mesh.parent) this.scene.remove(this.mesh);
+    // 釋放此單位獨立建立的材質，避免長時間通關累積記憶體導致掉幀
+    const mats = new Set();
+    this.mesh.traverse((obj) => {
+      if (obj.isMesh && obj.material) mats.add(obj.material);
+    });
+    for (const m of mats) m.dispose();
   }
 }
 

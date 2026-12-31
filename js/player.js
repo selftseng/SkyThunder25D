@@ -185,15 +185,13 @@ export class PlayerFighter {
       metalness: 0.62,
     });
 
-    const glassMat = new THREE.MeshPhysicalMaterial({
+    const glassMat = new THREE.MeshStandardMaterial({
       color: fighterId === 'berkut_2p' ? 0x0c2438 : fighterId === 'falcon' ? 0x221a0a : fighterId === 'phantom' ? 0x082f49 : 0x2e1065,
       emissive: fighterId === 'berkut_2p' ? 0x38bdf8 : spec.accentHex,
-      emissiveIntensity: fighterId === 'berkut_2p' ? 0.38 : 0.32,
-      roughness: 0.06,
-      metalness: 0.2,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      reflectivity: 1.0,
+      emissiveIntensity: fighterId === 'berkut_2p' ? 0.42 : 0.35,
+      roughness: 0.1,
+      metalness: 0.65,
+      envMapIntensity: 0.85,
     });
 
     const darkIntakeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.75 });

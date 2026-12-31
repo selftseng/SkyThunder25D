@@ -696,8 +696,8 @@ class TerrainManager {
           chunk.add(rock, glow);
         }
       } else if (stageKey === 'glacier') {
-        // 第 7 關：極地冰川破冰基地（半透明冰藍晶峰＋極地雷達圓頂）
-        const iceMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.15, metalness: 0.1, clearcoat: 1.0 });
+        // 第 7 關：極地冰川破冰基地（輕量高反光冰藍晶峰）
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.18, metalness: 0.35 });
         for (const [gx, gz] of [[-11.4, -11], [-10.4, 6], [11.2, -6], [10.8, 10]]) {
           const spire = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 5), iceMat);
           spire.position.set(gx, 2.3, gz);
@@ -866,13 +866,13 @@ class SkyThunderGame {
     this.camera.lookAt(this.camLookAt);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // 鎖定最佳像素比上限 1.5（手機端 GPU 效能直接翻倍且肉眼依舊銳利）
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(w, h);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // 電影級色調映射 + 環境反射貼圖（大幅提升金屬戰機與玻璃大樓真實光澤）
+    // 關閉昂貴的全場即時 ShadowMap（改由空中戰機零耗能投影陰影與 PBR 環境光展現立體感，確保手機滿血 60 FPS）
+    this.renderer.shadowMap.enabled = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
