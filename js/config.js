@@ -31,7 +31,7 @@ export const PLAYER_CFG = {
   // 觸控/滑鼠跟隨平滑係數（高跟手度、低延遲）
   TOUCH_LERP: 28.0,
   // 初始殘機與炸彈
-  START_LIVES: 3,
+  START_LIVES: 5,
   START_BOMBS: 3,
   MAX_BOMBS: 6,
   INVULN_DURATION: 2.6,

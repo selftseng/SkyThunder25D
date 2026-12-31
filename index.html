@@ -23,18 +23,14 @@
 
     <!-- 遊戲中 HUD 覆蓋層 -->
     <div id="hud" class="hidden">
-      <!-- 頂部極簡狀態列（僅呈現 1P 狀態，極小化不遮擋戰場） -->
+      <!-- 頂部極簡單橫列狀態列（僅呈現 1P 資訊，高度壓到最低不遮擋戰場） -->
       <div class="hud-top">
         <div class="player-hud p1-hud">
-          <div class="hud-row-main">
-            <span id="p1-score" class="hud-score">000000</span>
-            <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span>
-            <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
-          </div>
-          <div class="hud-icons">
-            <span class="icon-group" title="殘機">✈ <span id="p1-lives">3</span></span>
-            <span class="icon-group" title="集束炸彈">💣 <span id="p1-bombs">3</span></span>
-          </div>
+          <span id="p1-score" class="hud-score">000000</span>
+          <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span>
+          <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
+          <span class="icon-group" title="殘機">✈<span id="p1-lives">5</span></span>
+          <span class="icon-group" title="集束炸彈">💣<span id="p1-bombs">3</span></span>
         </div>
 
         <!-- 右上角橫排精巧控制小圖示 -->
