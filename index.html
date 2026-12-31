@@ -83,23 +83,20 @@
 
       <div class="hero-stage">
         <div class="hero-header">
-          <div class="hero-kicker">
-            <span class="live-dot"></span> TACTICAL AIR SUPERIORITY // VER 2.5
-          </div>
           <h1 class="hero-title">SKY<span>THUNDER</span></h1>
           <div class="hero-sub">雷霆戰域・八大戰區制空作戰</div>
         </div>
 
         <div class="tactical-dock">
-          <!-- 01 機庫檢視窗（滿版寫實立繪＋四角雷達鎖定框） -->
+          <!-- 01 機庫檢視窗（滿版寫實立繪） -->
           <div class="dock-section">
-            <div class="dock-label">
-              <span>01 // HANGAR SELECT</span>
-              <span id="fighter-detail-weapon" class="weapon-pill weapon-red">紅火神砲｜💣×3</span>
-            </div>
             <div id="fighter-cards" class="fighter-cards" role="radiogroup" aria-label="選擇戰機"></div>
+            <!-- 上下兩列：上列機型＋初始武器、下列 SPD/PWR/RNG 三條數值 -->
             <div id="fighter-detail" class="fighter-detail-strip">
-              <span id="fighter-detail-name" class="detail-name">MK-II 烈焰隼</span>
+              <div class="detail-top-row">
+                <span id="fighter-detail-name" class="detail-name">MK-II 烈焰隼（均衡泛用型）</span>
+                <span id="fighter-detail-weapon" class="weapon-pill weapon-red">紅火神砲｜💣×3</span>
+              </div>
               <div class="stat-bars inline-stats">
                 <div class="stat-row"><span>SPD</span><div class="stat-track"><div id="stat-speed" class="stat-fill" style="width: 78%"></div></div></div>
                 <div class="stat-row"><span>PWR</span><div class="stat-track"><div id="stat-power" class="stat-fill" style="width: 82%"></div></div></div>
@@ -108,42 +105,38 @@
             </div>
           </div>
 
-          <!-- 02 戰區與難度（去積木化一體成型玻璃滑軌分段選單） -->
+          <!-- 關卡與難度（真實戰機座艙拉絲金屬物理按鍵） -->
           <div class="dock-section">
-            <div class="dock-label">
-              <span>02 // OPERATION SECTOR</span>
-              <span id="ai-boost-hint" class="ai-hint-tag">2P AI：積極突擊</span>
+            <div class="cockpit-grid four-col" role="radiogroup" aria-label="出擊關卡">
+              <button class="cockpit-btn toggle-btn active" data-stage="0">S1 都市</button>
+              <button class="cockpit-btn toggle-btn" data-stage="1">S2 高空</button>
+              <button class="cockpit-btn toggle-btn" data-stage="2">S3 沙漠</button>
+              <button class="cockpit-btn toggle-btn" data-stage="3">S4 磁浮</button>
+              <button class="cockpit-btn toggle-btn" data-stage="4">S5 叢林</button>
+              <button class="cockpit-btn toggle-btn" data-stage="5">S6 火山</button>
+              <button class="cockpit-btn toggle-btn" data-stage="6">S7 冰川</button>
+              <button class="cockpit-btn toggle-btn" data-stage="7">S8 黑洞</button>
             </div>
-            <div class="segmented-rail four-col" role="radiogroup" aria-label="出擊關卡">
-              <button class="rail-btn toggle-btn active" data-stage="0">S1 都市</button>
-              <button class="rail-btn toggle-btn" data-stage="1">S2 高空</button>
-              <button class="rail-btn toggle-btn" data-stage="2">S3 沙漠</button>
-              <button class="rail-btn toggle-btn" data-stage="3">S4 磁浮</button>
-              <button class="rail-btn toggle-btn" data-stage="4">S5 叢林</button>
-              <button class="rail-btn toggle-btn" data-stage="5">S6 火山</button>
-              <button class="rail-btn toggle-btn" data-stage="6">S7 冰川</button>
-              <button class="rail-btn toggle-btn" data-stage="7">S8 黑洞</button>
-            </div>
-            <div class="segmented-rail three-col" role="radiogroup" aria-label="作戰難度">
-              <button class="rail-btn toggle-btn" data-diff="easy">新兵演訓</button>
-              <button class="rail-btn toggle-btn active" data-diff="normal">街機標準</button>
-              <button class="rail-btn toggle-btn" data-diff="hard">王牌煉獄</button>
+            <div class="cockpit-grid three-col" role="radiogroup" aria-label="作戰難度">
+              <button class="cockpit-btn toggle-btn" data-diff="easy">新兵演訓</button>
+              <button class="cockpit-btn toggle-btn active" data-diff="normal">街機標準</button>
+              <button class="cockpit-btn toggle-btn" data-diff="hard">王牌煉獄</button>
             </div>
           </div>
 
-          <!-- 03 編隊與時段 -->
+          <!-- 出擊模式與時段 -->
           <div class="dock-section dual-rails">
-            <div class="segmented-rail two-col" role="radiogroup" aria-label="出擊模式">
-              <button id="mode-1p-start" class="rail-btn toggle-btn active" data-mode="1p">1P 單機</button>
-              <button id="mode-2p-start" class="rail-btn toggle-btn" data-mode="2p">1P+2P 銀翼蒼鷹</button>
+            <div class="cockpit-grid two-col" role="radiogroup" aria-label="出擊模式">
+              <button id="mode-1p-start" class="cockpit-btn toggle-btn active" data-mode="1p">1P 單機</button>
+              <button id="mode-2p-start" class="cockpit-btn toggle-btn" data-mode="2p">雙人友軍</button>
             </div>
-            <div class="segmented-rail two-col compact-rail" role="radiogroup" aria-label="戰場時段">
-              <button id="theme-night-start" class="rail-btn toggle-btn active" data-theme="night">夜間霓虹</button>
-              <button id="theme-day-start" class="rail-btn toggle-btn" data-theme="day">日間寫實</button>
+            <div class="cockpit-grid two-col" role="radiogroup" aria-label="戰場時段">
+              <button id="theme-night-start" class="cockpit-btn toggle-btn active" data-theme="night">夜間霓虹</button>
+              <button id="theme-day-start" class="cockpit-btn toggle-btn" data-theme="day">日間寫實</button>
             </div>
           </div>
 
-          <!-- 戰機座艙電門風格啟動鍵 -->
+          <!-- 戰機座艙 Master Arm 實體金屬發射鍵 -->
           <button id="btn-start" class="launch-btn">
             <span class="launch-shine" aria-hidden="true"></span>
             <span class="launch-sub">ENGAGE SORTIE</span>
