@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>SkyThunder 2.5D — 雷霆戰域</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Three.js 2.5D 畫布掛載點 -->
+    <div id="canvas-container"></div>
+
+    <!-- 遊戲中 HUD 覆蓋層 -->
+    <div id="hud" class="hidden">
+      <!-- 頂部狀態列 -->
+      <div class="hud-top">
+        <!-- 1P 狀態區 -->
+        <div class="player-hud p1-hud">
+          <div class="hud-label">1P <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span></div>
+          <div id="p1-score" class="hud-score">000000</div>
+          <div class="hud-icons">
+            <span class="icon-group" title="殘機">✈ <span id="p1-lives">3</span></span>
+            <span class="icon-group" title="集束炸彈">💣 <span id="p1-bombs">3</span></span>
+            <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
+          </div>
+        </div>
+
+        <!-- 2P 友軍狀態區（雙人模式顯示） -->
+        <div id="p2-hud" class="player-hud p2-hud hidden">
+          <div class="hud-label">2P AI <span id="p2-weapon-badge" class="weapon-badge weapon-blue">LASER Lv1</span></div>
+          <div id="p2-score" class="hud-score">000000</div>
+          <div class="hud-icons">
+            <span class="icon-group" title="殘機">✈ <span id="p2-lives">3</span></span>
+            <span class="icon-group" title="集束炸彈">💣 <span id="p2-bombs">3</span></span>
+            <span id="p2-sub-badge" class="sub-badge hidden">H1</span>
+          </div>
+        </div>
+
+        <!-- 右上角控制小圖示 -->
+        <div class="hud-controls">
+          <button id="btn-mute" class="icon-btn" aria-label="切換音效" title="切換音效">🔊</button>
+          <button id="btn-pause" class="icon-btn" aria-label="暫停遊戲" title="暫停遊戲">⏸</button>
+        </div>
+      </div>
+
+      <!-- Boss 血條 -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-title">
+          <span id="boss-name">IRON STRIDER MK-I</span>
+          <span id="boss-phase-tag" class="boss-phase-tag">外圍砲台護盾啟動</span>
+        </div>
+        <div class="boss-bar-track">
+          <div id="boss-hp-fill" class="boss-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Boss 進場警報橫幅 -->
+      <div id="warning-banner" class="warning-banner hidden">
+        <div class="warning-stripe"></div>
+        <div class="warning-text">⚠ WARNING ⚠</div>
+        <div id="warning-sub" class="warning-sub">巨型雙足步行坦克接近中 — 先摧毀左右砲台！</div>
+        <div class="warning-stripe"></div>
+      </div>
+
+      <!-- 右下角拇指熱區：集束炸彈按鈕 -->
+      <button id="btn-bomb" class="bomb-btn" aria-label="施放集束炸彈">
+        <span class="bomb-ring"></span>
+        <span class="bomb-label">BOMB</span>
+        <span id="bomb-btn-count" class="bomb-count">3</span>
+      </button>
+
+      <!-- 底部操作提示（開局數秒後自動淡出） -->
+      <div id="touch-hint" class="touch-hint">
+        手指在任意空白處滑動閃避（自動射擊中）｜鍵盤 WASD / 空白鍵炸彈
+      </div>
+    </div>
+
+    <!-- 首頁主選單（電影級實戰空戰主視覺 + 去積木化軍規 HUD 控制台） -->
+    <div id="menu-overlay" class="overlay menu-hero">
+      <div class="hero-bg-motion" aria-hidden="true"></div>
+      <div class="hero-hud-grid" aria-hidden="true"></div>
+
+      <div class="hero-stage">
+        <div class="hero-header">
+          <div class="hero-kicker">
+            <span class="live-dot"></span> TACTICAL AIR SUPERIORITY // VER 2.5
+          </div>
+          <h1 class="hero-title">SKY<span>THUNDER</span></h1>
+          <div class="hero-sub">雷霆戰域・八大戰區制空作戰</div>
+        </div>
+
+        <div class="tactical-dock">
+          <!-- 01 機庫檢視窗（滿版寫實立繪＋四角雷達鎖定框） -->
+          <div class="dock-section">
+            <div class="dock-label">
+              <span>01 // HANGAR SELECT</span>
+              <span id="fighter-detail-weapon" class="weapon-pill weapon-red">紅火神砲｜💣×3</span>
+            </div>
+            <div id="fighter-cards" class="fighter-cards" role="radiogroup" aria-label="選擇戰機"></div>
+            <div id="fighter-detail" class="fighter-detail-strip">
+              <span id="fighter-detail-name" class="detail-name">MK-II 烈焰隼</span>
+              <div class="stat-bars inline-stats">
+                <div class="stat-row"><span>SPD</span><div class="stat-track"><div id="stat-speed" class="stat-fill" style="width: 78%"></div></div></div>
+                <div class="stat-row"><span>PWR</span><div class="stat-track"><div id="stat-power" class="stat-fill" style="width: 82%"></div></div></div>
+                <div class="stat-row"><span>RNG</span><div class="stat-track"><div id="stat-area" class="stat-fill" style="width: 92%"></div></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 02 戰區與難度（去積木化一體成型玻璃滑軌分段選單） -->
+          <div class="dock-section">
+            <div class="dock-label">
+              <span>02 // OPERATION SECTOR</span>
+              <span id="ai-boost-hint" class="ai-hint-tag">2P AI：積極突擊</span>
+            </div>
+            <div class="segmented-rail four-col" role="radiogroup" aria-label="出擊關卡">
+              <button class="rail-btn toggle-btn active" data-stage="0">S1 都市</button>
+              <button class="rail-btn toggle-btn" data-stage="1">S2 高空</button>
+              <button class="rail-btn toggle-btn" data-stage="2">S3 沙漠</button>
+              <button class="rail-btn toggle-btn" data-stage="3">S4 磁浮</button>
+              <button class="rail-btn toggle-btn" data-stage="4">S5 叢林</button>
+              <button class="rail-btn toggle-btn" data-stage="5">S6 火山</button>
+              <button class="rail-btn toggle-btn" data-stage="6">S7 冰川</button>
+              <button class="rail-btn toggle-btn" data-stage="7">S8 黑洞</button>
+            </div>
+            <div class="segmented-rail three-col" role="radiogroup" aria-label="作戰難度">
+              <button class="rail-btn toggle-btn" data-diff="easy">新兵演訓</button>
+              <button class="rail-btn toggle-btn active" data-diff="normal">街機標準</button>
+              <button class="rail-btn toggle-btn" data-diff="hard">王牌煉獄</button>
+            </div>
+          </div>
+
+          <!-- 03 編隊與時段 -->
+          <div class="dock-section dual-rails">
+            <div class="segmented-rail two-col" role="radiogroup" aria-label="出擊模式">
+              <button id="mode-1p-start" class="rail-btn toggle-btn active" data-mode="1p">1P 單機</button>
+              <button id="mode-2p-start" class="rail-btn toggle-btn" data-mode="2p">1P+2P 銀翼蒼鷹</button>
+            </div>
+            <div class="segmented-rail two-col compact-rail" role="radiogroup" aria-label="戰場時段">
+              <button id="theme-night-start" class="rail-btn toggle-btn active" data-theme="night">夜間霓虹</button>
+              <button id="theme-day-start" class="rail-btn toggle-btn" data-theme="day">日間寫實</button>
+            </div>
+          </div>
+
+          <!-- 戰機座艙電門風格啟動鍵 -->
+          <button id="btn-start" class="launch-btn">
+            <span class="launch-shine" aria-hidden="true"></span>
+            <span class="launch-sub">ENGAGE SORTIE</span>
+            <span class="launch-main">啟動出擊</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 暫停選單 -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="menu-card compact">
+        <h2 class="overlay-title">遊戲暫停</h2>
+
+        <div class="mode-selector">
+          <div class="selector-label">即時切換出擊模式與戰場時段</div>
+          <div class="toggle-group">
+            <button id="mode-1p-pause" class="toggle-btn active" data-mode="1p">單人 (1P)</button>
+            <button id="mode-2p-pause" class="toggle-btn" data-mode="2p">雙人友軍 (1P + 2P AI)</button>
+          </div>
+          <div class="toggle-group" style="margin-top: 6px;">
+            <button id="theme-night-pause" class="toggle-btn active" data-theme="night">🌃 夜間霓虹</button>
+            <button id="theme-day-pause" class="toggle-btn" data-theme="day">☀️ 日間寫實</button>
+          </div>
+        </div>
+
+        <div class="overlay-actions">
+          <button id="btn-resume" class="primary-btn">繼續戰鬥</button>
+          <button id="btn-pause-mute" class="secondary-btn">音效：開啟</button>
+          <button id="btn-restart-pause" class="secondary-btn">重新開始</button>
+          <button id="btn-menu-pause" class="secondary-btn">返回主選單</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 結算畫面（Game Over / Stage Clear） -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="menu-card compact">
+        <div id="result-badge" class="title-badge">MISSION RESULT</div>
+        <h2 id="result-title" class="overlay-title">STAGE CLEAR</h2>
+        <div class="result-scores">
+          <div class="score-row">
+            <span>1P 總分</span>
+            <strong id="result-p1-score">000000</strong>
+          </div>
+          <div id="result-p2-row" class="score-row hidden">
+            <span>2P AI 總分</span>
+            <strong id="result-p2-score">000000</strong>
+          </div>
+          <div class="score-row total">
+            <span>聯合作戰總分</span>
+            <strong id="result-total-score">000000</strong>
+          </div>
+        </div>
+        <div class="overlay-actions">
+          <button id="btn-next-stage" class="primary-btn hidden">進入下一關 NEXT STAGE</button>
+          <button id="btn-retry" class="primary-btn">再次出擊</button>
+          <button id="btn-back-menu" class="secondary-btn">返回主選單</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
