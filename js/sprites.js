@@ -541,23 +541,32 @@ export function createExplosionSpriteSheet(palette = 'fire') {
 }
 
 /**
- * 產生清晰發光街機道具徽章精靈（P紅/P藍/P紫/M/H/B/★）
+ * 產生直覺軍武圖示道具徽章精靈：
+ * - P_red（火神砲）：熾紅外框 + 三道扇形散射火神彈圖示
+ * - P_blue（直線雷射）：青藍外框 + 雙道筆直高能雷射柱圖示
+ * - P_purple（紫彎曲電漿）：霓虹紫外框 + 彎曲閃電電漿弧圖示
+ * - M（直線飛彈）：金黃外框 + 雙直飛飛彈圖示
+ * - H（追蹤導彈）：翡翠綠外框 + 準星追蹤導彈圖示
+ * - B（集束炸彈）：參考左下角浮雕炸彈鈕，繪製傾斜立體金屬空投炸彈圖示
+ * - MEDAL（勳章）：金色立體五芒星
  */
-export function createPickupSpriteTexture(label, colorHex) {
+export function createPickupSpriteTexture(kindKey, colorHex) {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  const glow = ctx.createRadialGradient(64, 64, 16, 64, 64, 60);
+  // 外層發光光暈
+  const glow = ctx.createRadialGradient(64, 64, 18, 64, 64, 62);
   glow.addColorStop(0, colorHex);
-  glow.addColorStop(0.65, colorHex + '99');
+  glow.addColorStop(0.62, colorHex + '88');
   glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 128, 128);
 
+  // 八角形街機膠囊外框
   ctx.beginPath();
-  const r = 42;
+  const r = 44;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     const x = 64 + Math.cos(a) * r;
@@ -566,23 +575,150 @@ export function createPickupSpriteTexture(label, colorHex) {
     else ctx.lineTo(x, y);
   }
   ctx.closePath();
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#0c1324';
   ctx.fill();
   ctx.lineWidth = 6;
   ctx.strokeStyle = colorHex;
   ctx.stroke();
-
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.stroke();
 
-  ctx.font = '900 46px "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
+  ctx.save();
   ctx.shadowColor = colorHex;
-  ctx.shadowBlur = 12;
-  ctx.fillText(label, 64, 67);
+  ctx.shadowBlur = 10;
+
+  if (kindKey === 'P_red') {
+    // 紅火神砲：三道扇形散射曳光彈
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ff6b4a';
+    const rays = [-0.42, 0, 0.42];
+    for (const ang of rays) {
+      ctx.save();
+      ctx.translate(64, 88);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, -52);
+      ctx.lineTo(6, -34);
+      ctx.lineTo(2.5, -10);
+      ctx.lineTo(-2.5, -10);
+      ctx.lineTo(-6, -34);
+      ctx.closePath();
+      ctx.fillStyle = '#fff3d1';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ff4757';
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (kindKey === 'P_blue') {
+    // 藍直線雷射：雙道平行粗亮高能雷射光束
+    for (const bx of [52, 76]) {
+      ctx.fillStyle = '#26d9ff';
+      ctx.fillRect(bx - 6, 32, 12, 64);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 2.5, 34, 5, 60);
+    }
+  } else if (kindKey === 'P_purple') {
+    // 紫彎曲電漿雷射：雙層高壓彎曲閃電電漿弧線
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(64, 92);
+    ctx.lineTo(50, 74);
+    ctx.lineTo(76, 58);
+    ctx.lineTo(54, 44);
+    ctx.lineTo(72, 32);
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#c44dff';
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  } else if (kindKey === 'B') {
+    // 集束炸彈：傾斜 42° 立體金屬空投炸彈浮雕（與左下角按鈕圖示一致）
+    ctx.translate(64, 64);
+    ctx.rotate(-Math.PI * 0.24);
+    const metalGrad = ctx.createLinearGradient(-16, -24, 16, 28);
+    metalGrad.addColorStop(0, '#ffffff');
+    metalGrad.addColorStop(0.5, '#cbd5e1');
+    metalGrad.addColorStop(1, '#64748b');
+    ctx.fillStyle = metalGrad;
+    // 尾翼
+    ctx.beginPath();
+    ctx.moveTo(-14, -26);
+    ctx.lineTo(14, -26);
+    ctx.lineTo(9, -15);
+    ctx.lineTo(-9, -15);
+    ctx.closePath();
+    ctx.fill();
+    // 彈體
+    ctx.beginPath();
+    ctx.moveTo(-11, -15);
+    ctx.bezierCurveTo(-15, -5, -14, 14, -5, 24);
+    ctx.lineTo(0, 30);
+    ctx.lineTo(5, 24);
+    ctx.bezierCurveTo(14, 14, 15, -5, 11, -15);
+    ctx.closePath();
+    ctx.fill();
+    // 炸彈環紋
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-11, -1);
+    ctx.lineTo(11, -1);
+    ctx.moveTo(-10, 8);
+    ctx.lineTo(10, 8);
+    ctx.stroke();
+  } else if (kindKey === 'M') {
+    // 副武器 M：雙直飛高爆飛彈
+    for (const mx of [51, 77]) {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(mx - 4, 48, 8, 36);
+      ctx.fillStyle = '#ff4757';
+      ctx.beginPath();
+      ctx.moveTo(mx, 34);
+      ctx.lineTo(mx + 5, 48);
+      ctx.lineTo(mx - 5, 48);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffaa33';
+      ctx.fillRect(mx - 3, 84, 6, 8);
+    }
+  } else if (kindKey === 'H') {
+    // 副武器 H：雷達追蹤準星 + 導彈
+    ctx.strokeStyle = '#3dff99';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(64, 64, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(64, 34); ctx.lineTo(64, 46);
+    ctx.moveTo(64, 82); ctx.lineTo(64, 94);
+    ctx.moveTo(34, 64); ctx.lineTo(46, 64);
+    ctx.moveTo(82, 64); ctx.lineTo(94, 64);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(64, 64, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // MEDAL 金色立體五芒星
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 26 : 11;
+      const x = 64 + Math.cos(a) * rad;
+      const y = 64 + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

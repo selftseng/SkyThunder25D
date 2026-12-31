@@ -324,15 +324,15 @@ export class WeaponSystem {
       });
     }
 
-    // 道具精靈池
+    // 道具精靈池（對應火神砲／直線雷射／紫電漿／飛彈／追蹤彈／浮雕炸彈圖示）
     this.pickupTextures = {
-      P_red: createPickupSpriteTexture('P', '#ff3b4e'),
-      P_blue: createPickupSpriteTexture('P', '#26d9ff'),
-      P_purple: createPickupSpriteTexture('P', '#c44dff'),
+      P_red: createPickupSpriteTexture('P_red', '#ff3b4e'),
+      P_blue: createPickupSpriteTexture('P_blue', '#26d9ff'),
+      P_purple: createPickupSpriteTexture('P_purple', '#c44dff'),
       M: createPickupSpriteTexture('M', '#ffc93c'),
       H: createPickupSpriteTexture('H', '#3dff99'),
-      B: createPickupSpriteTexture('B', '#ff77e9'),
-      MEDAL: createPickupSpriteTexture('★', '#ffe066'),
+      B: createPickupSpriteTexture('B', '#facc15'),
+      MEDAL: createPickupSpriteTexture('MEDAL', '#ffe066'),
     };
 
     for (let i = 0; i < 28; i++) {
