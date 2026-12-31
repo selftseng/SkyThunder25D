@@ -112,10 +112,11 @@ function setGroupFlash(root, isFlashing) {
       if (isFlashing) {
         if (obj.userData.origEmissive === undefined) {
           obj.userData.origEmissive = obj.material.emissive.getHex();
-          obj.userData.origEmissiveIntensity = obj.material.emissiveIntensity ?? 0.3;
+          obj.userData.origEmissiveIntensity = obj.material.emissiveIntensity ?? 0.25;
         }
-        obj.material.emissive.setHex(0xffffff);
-        obj.material.emissiveIntensity = 1.65;
+        // 克制的金屬橘熱微閃，保留原始軍武塗裝細節、徹底杜絕慘白白化
+        obj.material.emissive.setHex(0xff8844);
+        obj.material.emissiveIntensity = 0.42;
       } else if (obj.userData.origEmissive !== undefined) {
         obj.material.emissive.setHex(obj.userData.origEmissive);
         obj.material.emissiveIntensity = obj.userData.origEmissiveIntensity;
@@ -152,6 +153,7 @@ class EnemyUnit {
     this.age = 0;
     this.fireTimer = (opts.initialFireDelay ?? (0.8 + Math.random() * 0.9)) * diffCfg.fireRateMult;
     this.flashTimer = 0;
+    this.flashCooldown = 0;
     this.drop = opts.drop || null;
     this.vx = opts.vx || 0;
     this.vz = opts.vz || (this.isGround ? WORLD.SCROLL_SPEED : cfg.speed);
@@ -370,54 +372,106 @@ class EnemyUnit {
       this.radarDish.add(dish, stripe);
       g.add(body, nose, wing, this.radarDish);
     } else if (this.type === 'tank') {
-      const mat = makePBRMat(`${this.stageKey}_ground`, 0.6, 0.42);
-      if (isOcean) {
-        // 第 3 關海上飛彈快艇（附白色船尾浪花）
-        const hull = new THREE.Mesh(
-          createExtrudedShape([[0, 1.65], [0.68, 0.6], [0.62, -1.45], [-0.62, -1.45], [-0.68, 0.6]], 0.45, 0.05),
-          mat
-        );
-        hull.castShadow = true;
-        const wake = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.2, 1.8),
-          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, depthWrite: false })
-        );
-        wake.rotation.x = -Math.PI / 2;
-        wake.position.set(0, -0.22, -2.1);
-        g.add(hull, wake);
-      } else {
-        const hull = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.56, 2.25), mat);
-        hull.castShadow = true;
-        const trackL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.48, 2.45), isSpace ? new THREE.MeshBasicMaterial({ color: 0x38bdf8 }) : trackMat);
-        trackL.position.set(-0.84, -0.08, 0);
-        const trackR = trackL.clone();
-        trackR.position.x = 0.84;
-        g.add(hull, trackL, trackR);
+      // 高精細消光現代主戰坦克（M1A2 Abrams：消光裝甲防泛白 + 5對負重輪 + 斜角砲塔 + 抽煙裝置長砲管）
+      const mat = makePBRMat(`${this.stageKey}_ground`, 0.82, 0.22);
+      const darkArmor = new THREE.MeshStandardMaterial({ color: 0x262d26, roughness: 0.85, metalness: 0.25 });
+
+      // 低矮楔形主車體 + 側裙板 + 車尾散熱格柵
+      const hull = new THREE.Mesh(
+        createExtrudedShape([[-0.76, 1.15], [-0.82, -1.15], [0.82, -1.15], [0.76, 1.15]], 0.44, 0.05),
+        mat
+      );
+      hull.castShadow = true;
+      hull.receiveShadow = true;
+      const rearGrille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.55), darkArmor);
+      rearGrille.position.set(0, 0.26, -0.72);
+
+      // 左右厚實履帶 + 側裝甲裙板 + 5 對立體負重輪
+      const trackL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 2.42), trackMat);
+      trackL.position.set(-0.88, -0.06, 0);
+      const trackR = trackL.clone();
+      trackR.position.x = 0.88;
+
+      const skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 2.3), mat);
+      skirtL.position.set(-1.05, 0.05, 0);
+      const skirtR = skirtL.clone();
+      skirtR.position.x = 1.05;
+
+      const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8);
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (let w = -2; w <= 2; w++) {
+        const wl = new THREE.Mesh(wheelGeo, darkArmor);
+        wl.position.set(-0.98, -0.14, w * 0.46);
+        const wr = wl.clone();
+        wr.position.x = 0.98;
+        g.add(wl, wr);
       }
 
+      // 360° 旋轉斜角複合裝甲砲塔 + 尾艙彈藥架 + 車長周視儀 + 抽煙器長身管滑膛砲
       this.turretHead = new THREE.Group();
-      this.turretHead.position.y = 0.46;
-      const turretBody = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.38, 1.2), mat);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 1.85, 8), gunMetal);
+      this.turretHead.position.y = 0.42;
+      const turretBody = new THREE.Mesh(
+        createExtrudedShape([[-0.44, 0.72], [-0.64, -0.05], [-0.54, -0.82], [0.54, -0.82], [0.64, -0.05], [0.44, 0.72]], 0.36, 0.045),
+        mat
+      );
+      turretBody.castShadow = true;
+      const hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 10), darkArmor);
+      hatch.position.set(-0.22, 0.24, -0.15);
+      const optic = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.22), makeGlassMat(0x0c2438, 0x38bdf8));
+      optic.position.set(0.24, 0.26, 0.18);
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.088, 1.95, 8), gunMetal);
       barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 0.08, 1.15);
-      this.turretHead.add(turretBody, barrel);
-      g.add(this.turretHead);
+      barrel.position.set(0, 0.06, 1.25);
+      // 砲管中段抽煙裝置（Bore Evacuator）+ 砲口制退器
+      const evacuator = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 8), darkArmor);
+      evacuator.rotation.x = Math.PI / 2;
+      evacuator.position.set(0, 0.06, 1.15);
+      const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.2, 8), gunMetal);
+      muzzle.rotation.x = Math.PI / 2;
+      muzzle.position.set(0, 0.06, 2.2);
+
+      this.turretHead.add(turretBody, hatch, optic, barrel, evacuator, muzzle);
+      g.add(hull, rearGrille, trackL, trackR, skirtL, skirtR, this.turretHead);
     } else if (this.type === 'turret') {
-      const mat = makePBRMat(`${this.stageKey}_ground`, 0.55, 0.52);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.32, 0.58, isSpace ? 6 : 8), mat);
+      // 高精細消光強化防空碉堡砲台（牢牢釘死地面絕不滑動 + 旋轉雷達天線 + 雙聯裝散熱套筒高射砲）
+      const mat = makePBRMat(`${this.stageKey}_ground`, 0.8, 0.28);
+      const concreteMat = new THREE.MeshStandardMaterial({ color: 0x3a414c, roughness: 0.92, metalness: 0.1 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.42, 0.52, 8), concreteMat);
       base.castShadow = true;
+      base.receiveShadow = true;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.08, 6, 16),
+        new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.65, metalness: 0.3 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.28;
+
       this.turretHead = new THREE.Group();
-      this.turretHead.position.y = 0.5;
-      const dome = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.46, 1.18), mat);
-      for (const bx of [-0.36, 0.36]) {
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 1.55, 8), isSpace ? new THREE.MeshBasicMaterial({ color: 0xc084fc }) : gunMetal);
+      this.turretHead.position.y = 0.48;
+      const dome = new THREE.Mesh(
+        createExtrudedShape([[-0.48, 0.62], [-0.62, -0.58], [0.62, -0.58], [0.48, 0.62]], 0.44, 0.04),
+        mat
+      );
+      dome.castShadow = true;
+
+      // 獨立旋轉追蹤雷達天線
+      this.radarDish = new THREE.Group();
+      this.radarDish.position.set(0, 0.42, -0.32);
+      const radarBar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.1), gunMetal);
+      this.radarDish.add(radarBar);
+
+      for (const bx of [-0.32, 0.32]) {
+        const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.65, 8), mat);
+        jacket.rotation.x = Math.PI / 2;
+        jacket.position.set(bx, 0.05, 0.65);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.55, 8), isSpace ? new THREE.MeshBasicMaterial({ color: 0xc084fc }) : gunMetal);
         b.rotation.x = Math.PI / 2;
-        b.position.set(bx, 0.04, 0.85);
-        this.turretHead.add(b);
+        b.position.set(bx, 0.05, 1.1);
+        this.turretHead.add(jacket, b);
       }
-      this.turretHead.add(dome);
-      g.add(base, this.turretHead);
+      this.turretHead.add(dome, this.radarDish);
+      g.add(base, ring, this.turretHead);
     }
 
     if (!this.isGround) {
@@ -437,8 +491,12 @@ class EnemyUnit {
   takeDamage(dmg) {
     if (!this.alive) return false;
     this.hp -= dmg;
-    this.flashTimer = 0.065;
-    setGroupFlash(this.mesh, true);
+    // 受擊微閃加入冷卻保護，避免連續命中導致模型慘白白化
+    if (this.flashCooldown <= 0) {
+      this.flashTimer = 0.045;
+      this.flashCooldown = 0.15;
+      setGroupFlash(this.mesh, true);
+    }
     if (this.hp <= 0) {
       this.alive = false;
       return true;
@@ -450,6 +508,7 @@ class EnemyUnit {
     if (!this.alive) return;
     this.age += dt;
 
+    if (this.flashCooldown > 0) this.flashCooldown -= dt;
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
       if (this.flashTimer <= 0) setGroupFlash(this.mesh, false);
@@ -473,8 +532,15 @@ class EnemyUnit {
     } else if (this.type === 'carrier') {
       this.z += this.vz * dt;
       this.x += Math.sin(this.age * 2.4) * 2.0 * dt;
-    } else if (this.type === 'tank' || this.type === 'turret') {
-      this.z += WORLD.SCROLL_SPEED * 0.72 * dt;
+    } else if (this.type === 'turret') {
+      // 固定防空碉堡：嚴格 100% 鎖死與地面捲動同步，絕不滑動！
+      this.z += WORLD.SCROLL_SPEED * dt;
+      if (this.turretHead && targetPlayer) {
+        this.turretHead.rotation.y = Math.atan2(targetPlayer.x - this.x, targetPlayer.z - this.z);
+      }
+    } else if (this.type === 'tank') {
+      // 主戰坦克：沿地面緩慢向前行駛（略快於地面捲動）
+      this.z += (WORLD.SCROLL_SPEED + 1.35) * dt;
       if (this.turretHead && targetPlayer) {
         this.turretHead.rotation.y = Math.atan2(targetPlayer.x - this.x, targetPlayer.z - this.z);
       }
@@ -615,6 +681,7 @@ class StageBoss {
       score,
       alive: true,
       flashTimer: 0,
+      flashCooldown: 0,
       mesh: meshGroup,
       takeDamage(dmg) {
         if (!this.alive || boss.state === BOSS_STATES.INTRO || boss.state === BOSS_STATES.TRANSFORMING || boss.state === BOSS_STATES.DYING || boss.state === BOSS_STATES.DEAD) {
@@ -626,8 +693,11 @@ class StageBoss {
           return false;
         }
         this.hp -= dmg;
-        this.flashTimer = 0.065;
-        setGroupFlash(meshGroup, true);
+        if (this.flashCooldown <= 0) {
+          this.flashTimer = 0.045;
+          this.flashCooldown = 0.16;
+          setGroupFlash(meshGroup, true);
+        }
 
         if (this.hp <= 0) {
           this.hp = 0;
@@ -989,6 +1059,7 @@ class StageBoss {
     for (const part of [this.parts.left, this.parts.right, this.parts.core]) {
       part.x = this.x + part.offsetX;
       part.z = this.z + part.offsetZ;
+      if (part.flashCooldown > 0) part.flashCooldown -= dt;
       if (part.flashTimer > 0) {
         part.flashTimer -= dt;
         if (part.flashTimer <= 0) setGroupFlash(part.mesh, false);
