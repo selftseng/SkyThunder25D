@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101';
 import { createPBRArmorMaps } from './sprites.js?v=20270101';
-import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel } from './modelLoader.js?v=20270101c';
+import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101d';
 
 let nextTargetId = 1;
 
@@ -760,7 +760,13 @@ class StageBoss {
     let coreEmissiveColor = 0x0ea5e9;
     let ringColor = 0x7dd3fc;
 
-    if (this.stageKey === 'city') {
+    const customBossGLB = hasCustomBossModel(this.stageKey) ? cloneBossModel(this.stageKey) : null;
+    if (customBossGLB) {
+      // 若 manifest.json 有配置該關卡的 Sketchfab 寫實 Boss GLB 模型，優先使用作為主艦體
+      this.sidePartOffsetX = 3.6;
+      this.sidePartOffsetZ = 0.6;
+      this.chassis.add(customBossGLB);
+    } else if (this.stageKey === 'city') {
       // Stage 1：雙足步行坦克 IRON STRIDER MK-I（軍灰＋警示紅重甲＋雙液壓巨腿）
       this.sidePartOffsetX = 3.35;
       this.sidePartOffsetZ = 0.55;

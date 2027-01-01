@@ -18,7 +18,10 @@ const DEFAULT_TARGET_SIZE = {
   turret: 2.1,
 };
 
+const DEFAULT_BOSS_SIZE = 10.6;
+
 const modelCache = new Map();
+const bossModelCache = new Map();
 let preloadStarted = false;
 
 /**
@@ -37,36 +40,54 @@ export async function preloadEnemyModels() {
     return;
   }
 
-  const enemiesCfg = manifest?.enemies;
-  if (!enemiesCfg || typeof enemiesCfg !== 'object') return;
-
   const loader = new GLTFLoader();
-  const entries = Object.entries(enemiesCfg);
+  const tasks = [];
 
-  await Promise.all(
-    entries.map(async ([unitType, cfg]) => {
-      if (!cfg || !cfg.file || typeof cfg.file !== 'string' || !cfg.file.trim()) return;
+  const enemiesCfg = manifest?.enemies;
+  if (enemiesCfg && typeof enemiesCfg === 'object') {
+    for (const [unitType, cfg] of Object.entries(enemiesCfg)) {
+      if (!cfg || !cfg.file || typeof cfg.file !== 'string' || !cfg.file.trim()) continue;
       const url = `assets/models/${cfg.file.trim()}`;
-      try {
-        const gltf = await loader.loadAsync(url);
-        const template = _normalizeGLTFScene(gltf.scene, unitType, cfg);
-        modelCache.set(unitType, template);
-        console.info(`[ModelLoader] 已載入寫實 3D 敵軍模型：${unitType} <- ${url}`);
-      } catch (err) {
-        console.warn(`[ModelLoader] 載入 ${url} 失敗，改用內建模型：`, err);
-      }
-    })
-  );
+      tasks.push(
+        loader
+          .loadAsync(url)
+          .then((gltf) => {
+            modelCache.set(unitType, _normalizeGLTFScene(gltf.scene, DEFAULT_TARGET_SIZE[unitType] || 2.6, cfg));
+            console.info(`[ModelLoader] 已載入寫實 3D 敵軍模型：${unitType} <- ${url}`);
+          })
+          .catch((err) => console.warn(`[ModelLoader] 載入 ${url} 失敗，改用內建模型：`, err))
+      );
+    }
+  }
+
+  const bossesCfg = manifest?.bosses;
+  if (bossesCfg && typeof bossesCfg === 'object') {
+    for (const [stageKey, cfg] of Object.entries(bossesCfg)) {
+      if (!cfg || !cfg.file || typeof cfg.file !== 'string' || !cfg.file.trim()) continue;
+      const url = `assets/models/${cfg.file.trim()}`;
+      tasks.push(
+        loader
+          .loadAsync(url)
+          .then((gltf) => {
+            bossModelCache.set(stageKey, _normalizeGLTFScene(gltf.scene, DEFAULT_BOSS_SIZE, cfg));
+            console.info(`[ModelLoader] 已載入寫實 3D Boss 模型：${stageKey} <- ${url}`);
+          })
+          .catch((err) => console.warn(`[ModelLoader] 載入 Boss ${url} 失敗，改用內建模型：`, err))
+      );
+    }
+  }
+
+  await Promise.all(tasks);
 }
 
 /**
  * 將任意來源（Sketchfab / Blender）的 GLB 模型自動正規化：
  * 1. 計算包圍盒中心並歸零
- * 2. 等比縮放至對應敵軍標準尺寸（再乘上 manifest.json 中的自訂 scale）
+ * 2. 等比縮放至目標尺寸（再乘上 manifest.json 中的自訂 scale）
  * 3. 套用 rotY / rotX / rotZ 朝向修正（預設敵機面朝 +Z 飛向玩家）
  * 4. 抑制過曝環境反射（envMapIntensity = 0.55）
  */
-function _normalizeGLTFScene(rawScene, unitType, cfg) {
+function _normalizeGLTFScene(rawScene, baseTarget, cfg) {
   const wrapper = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(rawScene);
@@ -87,7 +108,6 @@ function _normalizeGLTFScene(rawScene, unitType, cfg) {
   box.getCenter(center);
 
   const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-  const baseTarget = DEFAULT_TARGET_SIZE[unitType] || 2.6;
   const userScale = typeof cfg.scale === 'number' && cfg.scale > 0 ? cfg.scale : 1.0;
   const normScale = (baseTarget / maxDim) * userScale;
 
@@ -115,13 +135,11 @@ export function hasCustomEnemyModel(unitType) {
   return modelCache.has(unitType);
 }
 
-/**
- * 複製一份獨立的敵軍 3D 模型（材質各自 clone，確保擊中閃白互不干擾）
- */
-export function cloneEnemyModel(unitType) {
-  const tpl = modelCache.get(unitType);
-  if (!tpl) return null;
+export function hasCustomBossModel(stageKey) {
+  return bossModelCache.has(stageKey);
+}
 
+function _cloneWithIndependentMaterials(tpl) {
   const clone = tpl.clone(true);
   clone.traverse((obj) => {
     if (!obj.isMesh || !obj.material) return;
@@ -132,4 +150,20 @@ export function cloneEnemyModel(unitType) {
     }
   });
   return clone;
+}
+
+/**
+ * 複製一份獨立的敵軍 3D 模型（材質各自 clone，確保擊中閃白互不干擾）
+ */
+export function cloneEnemyModel(unitType) {
+  const tpl = modelCache.get(unitType);
+  return tpl ? _cloneWithIndependentMaterials(tpl) : null;
+}
+
+/**
+ * 複製一份獨立的關卡 Boss 3D 模型
+ */
+export function cloneBossModel(stageKey) {
+  const tpl = bossModelCache.get(stageKey);
+  return tpl ? _cloneWithIndependentMaterials(tpl) : null;
 }
