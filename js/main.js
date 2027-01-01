@@ -8,7 +8,7 @@ import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES
 import { AudioEngine } from './audio.js?v=20270101';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101d';
+import { EnemyDirector } from './enemies.js?v=20270101e';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,
@@ -437,6 +437,7 @@ class TerrainManager {
     this.currentTheme = 'night';
     this.texLoader = new THREE.TextureLoader();
     this.stageTextures = new Map();
+    this.geoCache = new Map();
 
     this.fallbackTexture = this._createProceduralGroundTexture();
     this.groundMat = new THREE.MeshStandardMaterial({
@@ -606,10 +607,18 @@ class TerrainManager {
     this.bldgMaterials.length = 0;
   }
 
+  _getGeo(key, builder) {
+    if (!this.geoCache.has(key)) this.geoCache.set(key, builder());
+    return this.geoCache.get(key);
+  }
+
   _buildStageChunks(stageKey) {
     this._clearChunks();
-    const planeGeo = new THREE.PlaneGeometry(34, WORLD.CHUNK_LENGTH);
-    planeGeo.rotateX(-Math.PI / 2);
+    const planeGeo = this._getGeo('ground_plane', () => {
+      const g = new THREE.PlaneGeometry(34, WORLD.CHUNK_LENGTH);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    });
 
     const m = this.sharedMats;
     const roofConcreteMat = m.roofConcrete;
@@ -955,9 +964,11 @@ class SkyThunderGame {
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.camLookAt);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    // 鎖定最佳像素比上限 1.5（手機端 GPU 效能直接翻倍且肉眼依舊銳利）
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const dpr = window.devicePixelRatio || 1;
+    // 高 DPI 手機端本身像素密度極高，關閉 MSAA 抗鋸齒可讓 GPU 渲染速度大幅提升且維持銳利
+    this.renderer = new THREE.WebGLRenderer({ antialias: dpr <= 1.25, powerPreference: 'high-performance' });
+    // 鎖定最佳像素比上限 1.35（手機端效能最大化且畫面保持清晰細膩）
+    this.renderer.setPixelRatio(Math.min(dpr, 1.35));
     this.renderer.setSize(w, h);
     // 關閉昂貴的全場即時 ShadowMap（改由空中戰機零耗能投影陰影與 PBR 環境光展現立體感，確保手機滿血 60 FPS）
     this.renderer.shadowMap.enabled = false;
@@ -975,14 +986,7 @@ class SkyThunderGame {
 
     this.dirLight = new THREE.DirectionalLight(0xcbe2ff, 1.15);
     this.dirLight.position.set(14, 28, 12);
-    this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
-    this.dirLight.shadow.camera.near = 5;
-    this.dirLight.shadow.camera.far = 75;
-    this.dirLight.shadow.camera.left = -20;
-    this.dirLight.shadow.camera.right = 20;
-    this.dirLight.shadow.camera.top = 24;
-    this.dirLight.shadow.camera.bottom = -24;
+    this.dirLight.castShadow = false;
     this.scene.add(this.dirLight);
 
     this._handleResize();
@@ -1697,32 +1701,71 @@ class SkyThunderGame {
   }
 
   _updateHUD() {
+    if (!this._hudCache) this._hudCache = {};
+    const c = this._hudCache;
+
     this._syncPlayerHud(this.p1, this.ui.p1Score, this.ui.p1Lives, this.ui.p1Bombs, this.ui.p1Weapon, this.ui.p1Sub);
 
-    this.ui.bombBtnCount.textContent = String(this.p1.bombs);
-    this.ui.bombBtn.classList.toggle('disabled', this.p1.bombs <= 0 || this.p1.bombCooldown > 0 || !this.p1.alive);
+    const bombTxt = String(this.p1.bombs);
+    if (c.bombTxt !== bombTxt) {
+      c.bombTxt = bombTxt;
+      this.ui.bombBtnCount.textContent = bombTxt;
+    }
+    const bombDisabled = this.p1.bombs <= 0 || this.p1.bombCooldown > 0 || !this.p1.alive;
+    if (c.bombDisabled !== bombDisabled) {
+      c.bombDisabled = bombDisabled;
+      this.ui.bombBtn.classList.toggle('disabled', bombDisabled);
+    }
 
     if (this.director.boss && this.director.boss.alive) {
-      const ratio = this.director.boss.getTotalHpRatio();
-      this.ui.bossHpFill.style.width = `${(ratio * 100).toFixed(1)}%`;
-      this.ui.bossPhaseTag.textContent = this.director.boss.getStatusLabel();
+      const pct = `${(this.director.boss.getTotalHpRatio() * 100).toFixed(1)}%`;
+      if (c.bossPct !== pct) {
+        c.bossPct = pct;
+        this.ui.bossHpFill.style.width = pct;
+      }
+      const label = this.director.boss.getStatusLabel();
+      if (c.bossLabel !== label) {
+        c.bossLabel = label;
+        this.ui.bossPhaseTag.textContent = label;
+      }
     }
   }
 
   _syncPlayerHud(pl, scoreEl, livesEl, bombsEl, weaponEl, subEl) {
-    scoreEl.textContent = String(Math.floor(pl.score)).padStart(6, '0');
-    livesEl.textContent = String(Math.max(0, pl.lives));
-    bombsEl.textContent = String(pl.bombs);
+    const c = this._hudCache;
+    const scoreTxt = String(Math.floor(pl.score)).padStart(6, '0');
+    if (c.scoreTxt !== scoreTxt) {
+      c.scoreTxt = scoreTxt;
+      scoreEl.textContent = scoreTxt;
+    }
+    const livesTxt = String(Math.max(0, pl.lives));
+    if (c.livesTxt !== livesTxt) {
+      c.livesTxt = livesTxt;
+      livesEl.textContent = livesTxt;
+    }
+    const bombsTxt = String(pl.bombs);
+    if (c.bombsTxt !== bombsTxt) {
+      c.bombsTxt = bombsTxt;
+      bombsEl.textContent = bombsTxt;
+    }
 
-    const wName = pl.weaponType === WEAPON_TYPES.RED ? 'VULCAN' : pl.weaponType === WEAPON_TYPES.BLUE ? 'LASER' : 'PLASMA';
-    weaponEl.textContent = `${wName} Lv${pl.weaponLevel}`;
-    weaponEl.className = `weapon-badge weapon-${pl.weaponType}`;
+    const wKey = `${pl.weaponType}_${pl.weaponLevel}`;
+    if (c.wKey !== wKey) {
+      c.wKey = wKey;
+      const wName = pl.weaponType === WEAPON_TYPES.RED ? 'VULCAN' : pl.weaponType === WEAPON_TYPES.BLUE ? 'LASER' : 'PLASMA';
+      weaponEl.textContent = `${wName} Lv${pl.weaponLevel}`;
+      weaponEl.className = `weapon-badge weapon-${pl.weaponType}`;
+    }
 
-    if (pl.subType !== 'none') {
-      subEl.classList.remove('hidden');
-      subEl.textContent = `${pl.subType}${pl.subLevel}`;
-    } else {
-      subEl.classList.add('hidden');
+    const subKey = pl.subType !== 'none' ? `${pl.subType}${pl.subLevel}` : '';
+    if (c.subKey !== subKey) {
+      c.subKey = subKey;
+      if (subKey) {
+        subEl.classList.remove('hidden');
+        subEl.textContent = subKey;
+      } else {
+        subEl.classList.add('hidden');
+      }
     }
   }
 }

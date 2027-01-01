@@ -139,31 +139,23 @@ export function hasCustomBossModel(stageKey) {
   return bossModelCache.has(stageKey);
 }
 
-function _cloneWithIndependentMaterials(tpl) {
-  const clone = tpl.clone(true);
-  clone.traverse((obj) => {
-    if (!obj.isMesh || !obj.material) return;
-    if (Array.isArray(obj.material)) {
-      obj.material = obj.material.map((m) => (m ? m.clone() : m));
-    } else {
-      obj.material = obj.material.clone();
-    }
-  });
-  return clone;
+function _cloneWithSharedMaterials(tpl) {
+  // 受擊閃白已改採 Mesh 層級切換 HIT_FLASH_MAT，所有執行個體直接共用材質與貼圖，節省大量 GPU VRAM
+  return tpl.clone(true);
 }
 
 /**
- * 複製一份獨立的敵軍 3D 模型（材質各自 clone，確保擊中閃白互不干擾）
+ * 複製一份敵軍 3D 模型（共享幾何與材質，效能極致化）
  */
 export function cloneEnemyModel(unitType) {
   const tpl = modelCache.get(unitType);
-  return tpl ? _cloneWithIndependentMaterials(tpl) : null;
+  return tpl ? _cloneWithSharedMaterials(tpl) : null;
 }
 
 /**
- * 複製一份獨立的關卡 Boss 3D 模型
+ * 複製一份關卡 Boss 3D 模型
  */
 export function cloneBossModel(stageKey) {
   const tpl = bossModelCache.get(stageKey);
-  return tpl ? _cloneWithIndependentMaterials(tpl) : null;
+  return tpl ? _cloneWithSharedMaterials(tpl) : null;
 }

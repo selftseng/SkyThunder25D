@@ -52,9 +52,12 @@ const pbrSets = {
   bossRed: createPBRArmorMaps('#881d25', '#f59e0b', true),
 };
 
+const PBR_MAT_CACHE = new Map();
 function makePBRMat(key, roughness = 0.62, metalness = 0.32) {
+  const cacheKey = `${key}_${roughness}_${metalness}`;
+  if (PBR_MAT_CACHE.has(cacheKey)) return PBR_MAT_CACHE.get(cacheKey);
   const m = pbrSets[key] || pbrSets.city_heavy;
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: m.map,
     bumpMap: m.bumpMap,
     bumpScale: 0.03,
@@ -63,11 +66,16 @@ function makePBRMat(key, roughness = 0.62, metalness = 0.32) {
     metalness,
     envMapIntensity: 0.45, // 抑制環境反射過曝，徹底避免機翼與裝甲泛白
   });
+  PBR_MAT_CACHE.set(cacheKey, mat);
+  return mat;
 }
 
+const GLASS_MAT_CACHE = new Map();
 function makeGlassMat(tintHex, emissiveHex) {
-  // 改用輕量高反光 StandardMaterial 取代重度 PhysicalMaterial，手機端幀數大幅提升
-  return new THREE.MeshStandardMaterial({
+  const cacheKey = `${tintHex}_${emissiveHex}`;
+  if (GLASS_MAT_CACHE.has(cacheKey)) return GLASS_MAT_CACHE.get(cacheKey);
+  // 改用輕量高反光 StandardMaterial 並快取共用，手機端幀數大幅提升
+  const mat = new THREE.MeshStandardMaterial({
     color: tintHex,
     emissive: emissiveHex,
     emissiveIntensity: 0.38,
@@ -75,6 +83,8 @@ function makeGlassMat(tintHex, emissiveHex) {
     metalness: 0.65,
     envMapIntensity: 0.7,
   });
+  GLASS_MAT_CACHE.set(cacheKey, mat);
+  return mat;
 }
 
 function createExtrudedShape(points, depth = 0.1, bevel = 0.025) {
@@ -117,28 +127,24 @@ function getCachedGeo(key, builder) {
   return GEO_CACHE.get(key);
 }
 
+// 全域共用極輕量受擊閃光材質（切換 Mesh.material 而非修改共用材質屬性，零記憶體洩漏且零白化 Bug）
+const HIT_FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffb366 });
+
 /**
- * 修正共用材質白化 Bug：以 Material 本身為單位記錄原始 emissive，避免多個子 Mesh 覆寫原色導致永久白化！
+ * 高效能零洩漏受擊閃光：暫時切換為共享 HIT_FLASH_MAT，結束後還原原材質，
+ * 所有同款敵機與 GLB 模型皆可 100% 共享材質，極大化手機 60 FPS 流暢度。
  */
 function setGroupFlash(root, isFlashing) {
-  const visitedMats = new Set();
   root.traverse((obj) => {
-    if (!obj.isMesh || !obj.material || !obj.material.emissive) return;
-    const mat = obj.material;
-    if (visitedMats.has(mat)) return;
-    visitedMats.add(mat);
-
-    if (mat.userData.origEmissive === undefined) {
-      mat.userData.origEmissive = mat.emissive.getHex();
-      mat.userData.origEmissiveIntensity = mat.emissiveIntensity ?? 1.0;
-    }
-
+    if (!obj.isMesh || !obj.material) return;
     if (isFlashing) {
-      mat.emissive.setHex(0xff7b29);
-      mat.emissiveIntensity = 0.36;
-    } else {
-      mat.emissive.setHex(mat.userData.origEmissive);
-      mat.emissiveIntensity = mat.userData.origEmissiveIntensity;
+      if (obj.material !== HIT_FLASH_MAT) {
+        obj.userData._origMat = obj.material;
+        obj.material = HIT_FLASH_MAT;
+      }
+    } else if (obj.userData._origMat) {
+      obj.material = obj.userData._origMat;
+      obj.userData._origMat = null;
     }
   });
 }
