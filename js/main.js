@@ -4,11 +4,11 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101';
+import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101i';
 import { AudioEngine } from './audio.js?v=20270101';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101g';
+import { EnemyDirector } from './enemies.js?v=20270101j';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,

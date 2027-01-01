@@ -7,9 +7,9 @@
  */
 
 import * as THREE from 'three';
-import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101';
+import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101i';
 import { createPBRArmorMaps } from './sprites.js?v=20270101';
-import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101g';
+import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101j';
 
 let nextTargetId = 1;
 
@@ -1797,15 +1797,33 @@ export class EnemyDirector {
     } else if (ev.type === 'carrier') {
       this.enemies.push(new EnemyUnit(this.scene, 'carrier', ev.x, startZ, sk, dc, { drop: ev.drop || 'P' }));
     } else if (ev.type === 'tank_convoy') {
-      const count = ev.count || 2;
-      for (let i = 0; i < count; i++) {
-        this.enemies.push(new EnemyUnit(this.scene, 'tank', ev.x + i * 2.2, startZ - i * 3.4, sk, dc));
+      // S5 航母（海面）與 S8 黑洞（外太空）不出現地面坦克，改派精銳戰機編隊出擊
+      if (sk === 'ocean' || sk === 'blackhole') {
+        const count = ev.count || 2;
+        for (let i = 0; i < count; i++) {
+          const px = (i - (count - 1) / 2) * 3.8;
+          this.enemies.push(new EnemyUnit(this.scene, 'interceptor', px, startZ - i * 1.4, sk, dc, { phase: i * Math.PI }));
+        }
+      } else {
+        const count = ev.count || 2;
+        for (let i = 0; i < count; i++) {
+          this.enemies.push(new EnemyUnit(this.scene, 'tank', ev.x + i * 2.2, startZ - i * 3.4, sk, dc));
+        }
       }
     } else if (ev.type === 'turret_line') {
-      const count = ev.count || 3;
-      for (let i = 0; i < count; i++) {
-        const px = ((i / Math.max(1, count - 1)) - 0.5) * 13.5;
-        this.enemies.push(new EnemyUnit(this.scene, 'turret', px, startZ - (i % 2) * 2.5, sk, dc));
+      // S5 航母與 S8 黑洞不出現固定地面砲台，改派高速戰機橫列編隊
+      if (sk === 'ocean' || sk === 'blackhole') {
+        const count = ev.count || 3;
+        for (let i = 0; i < count; i++) {
+          const px = ((i / Math.max(1, count - 1)) - 0.5) * 12.0;
+          this.enemies.push(new EnemyUnit(this.scene, 'scout', px, startZ - (i % 2) * 1.8, sk, dc));
+        }
+      } else {
+        const count = ev.count || 3;
+        for (let i = 0; i < count; i++) {
+          const px = ((i / Math.max(1, count - 1)) - 0.5) * 13.5;
+          this.enemies.push(new EnemyUnit(this.scene, 'turret', px, startZ - (i % 2) * 2.5, sk, dc));
+        }
       }
     } else if (ev.type === 'boss') {
       this.bossSpawned = true;

@@ -1,21 +1,44 @@
 {
-  "_comment": "將從 Sketchfab 下載的免費寫實 .glb 檔案放入 assets/models/ 資料夾，並將檔名填入下方對應單位或關卡 Boss 的 file 欄位即可自動啟用。留空則沿用內建 PBR 3D 模型。",
+  "_comment": "支援多變體隨機池（variants）與 lazy 背景靜默載入，兼顧首頁秒開與豐富寫實軍武敵軍／Boss 視覺。",
   "enemies": {
-    "scout":       { "file": "drone.glb",      "scale": 1.15, "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "interceptor": { "file": "f15.glb",        "scale": 1.25, "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "bomber":      { "file": "helicopter.glb", "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "carrier":     { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "tank":        { "file": "t80bvm_tank.glb", "scale": 1.15, "rotY": 0, "rotX": 0, "offsetY": 0.45 },
-    "turret":      { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0.35 }
+    "scout": {
+      "variants": [
+        { "file": "drone.glb",    "scale": 1.55, "rotY": 0,   "rotX": 0, "offsetY": 0, "tint": "#ff6b3d", "emissive": "#ff2e17", "emissiveIntensity": 0.34 },
+        { "file": "drone_v2.glb", "scale": 1.55, "rotY": 180, "rotX": 0, "offsetY": 0, "tint": "#facc15", "emissive": "#eab308", "emissiveIntensity": 0.30 },
+        { "file": "evtol.glb",    "scale": 1.35, "rotY": 180, "rotX": 0, "offsetY": 0, "tint": "#38f2ff", "emissive": "#0284c7", "emissiveIntensity": 0.28 }
+      ]
+    },
+    "interceptor": {
+      "variants": [
+        { "file": "f15.glb",     "scale": 1.28, "rotY": 0,   "rotX": 0, "offsetY": 0, "emissive": "#38bdf8", "emissiveIntensity": 0.14 },
+        { "file": "su35.glb",    "scale": 1.35, "rotY": 0,   "rotX": 0, "offsetY": 0, "emissive": "#fb7185", "emissiveIntensity": 0.16, "lazy": true },
+        { "file": "typhoon.glb", "scale": 1.35, "rotY": 0,   "rotX": 0, "offsetY": 0, "emissive": "#a78bfa", "emissiveIntensity": 0.16, "lazy": true }
+      ]
+    },
+    "bomber": {
+      "variants": [
+        { "file": "helicopter.glb", "scale": 1.05, "rotY": 0,   "rotX": 0, "offsetY": 0, "emissive": "#f59e0b", "emissiveIntensity": 0.15 },
+        { "file": "evtol.glb",      "scale": 1.15, "rotY": 180, "rotX": 0, "offsetY": 0, "tint": "#fb7185", "emissive": "#e11d48", "emissiveIntensity": 0.24 }
+      ]
+    },
+    "carrier": {
+      "file": "transport.glb", "scale": 1.2, "rotY": 180, "rotX": 0, "offsetY": 0, "tint": "#fde047", "emissive": "#ca8a04", "emissiveIntensity": 0.26
+    },
+    "tank": {
+      "file": "t80bvm_tank.glb", "scale": 1.45, "rotY": 0, "rotX": 0, "offsetY": 0.52, "tint": "#f0c875", "emissive": "#d97706", "emissiveIntensity": 0.24
+    },
+    "turret": {
+      "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0.35
+    }
   },
   "bosses": {
-    "city":      { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "skyfort":   { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "desert":    { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "maglev":    { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "ocean":     { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "volcano":   { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "glacier":   { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 },
-    "blackhole": { "file": "", "scale": 1.0, "rotY": 0, "rotX": 0, "offsetY": 0 }
+    "city":      { "file": "boss_city.glb",      "scale": 1.05, "rotY": 0,   "rotX": 0, "offsetY": 0.3, "tint": "#cbd5e1", "emissive": "#dc2626", "emissiveIntensity": 0.22, "lazy": true },
+    "skyfort":   { "file": "boss_skyfort.glb",   "scale": 1.18, "rotY": 180, "rotX": 0, "offsetY": 0.2, "tint": "#94a3b8", "emissive": "#0284c7", "emissiveIntensity": 0.22, "lazy": true },
+    "desert":    { "file": "t80bvm_tank.glb",    "scale": 0.92, "rotY": 0,   "rotX": 0, "offsetY": 0.1, "tint": "#e5b869", "emissive": "#b45309", "emissiveIntensity": 0.18, "lazy": true },
+    "maglev":    { "file": "boss_maglev.glb",    "scale": 1.05, "rotY": 0,   "rotX": 0, "offsetY": 0.2, "tint": "#67e8f9", "emissive": "#ff2ec4", "emissiveIntensity": 0.28, "lazy": true },
+    "ocean":     { "file": "",                   "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
+    "volcano":   { "file": "boss_volcano.glb",   "scale": 1.08, "rotY": 0,   "rotX": 0, "offsetY": 0.2, "tint": "#fdba74", "emissive": "#ea580c", "emissiveIntensity": 0.26, "lazy": true },
+    "glacier":   { "file": "boss_glacier.glb",   "scale": 1.08, "rotY": 0,   "rotX": 0, "offsetY": 0.2, "tint": "#bae6fd", "emissive": "#0284c7", "emissiveIntensity": 0.24, "lazy": true },
+    "blackhole": { "file": "boss_blackhole.glb", "scale": 1.15, "rotY": 0,   "rotX": 0, "offsetY": 0.3, "tint": "#c4b5fd", "emissive": "#9333ea", "emissiveIntensity": 0.32, "lazy": true }
   }
 }
