@@ -8,7 +8,7 @@ import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES
 import { AudioEngine } from './audio.js?v=20270101';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101f';
+import { EnemyDirector } from './enemies.js?v=20270101g';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,
@@ -957,6 +957,40 @@ class SkyThunderGame {
 
     this.director = new EnemyDirector(this.scene, this.weapons, this.fx, this.audio);
 
+    // 預先綁定主迴圈回呼函式，避免每秒 60 次重複建立閉包與物件造成 GC 微頓
+    this._onEnemyHit = (target, owner, killed) => {
+      if (killed) {
+        this.director.handleEnemyKilled(target, owner);
+      } else {
+        this.audio.playHit();
+      }
+    };
+    this._onPlayerHit = (hitPlayer) => {
+      hitPlayer.onHit(this.fx, this.audio);
+      this.weapons.hidePlayerPlasma(hitPlayer.id);
+    };
+    this._onPlayerPickup = (picker, pickup) => {
+      picker.applyPickup(pickup);
+      this.audio.playPickup(pickup.kind !== 'MEDAL');
+    };
+    this._directorCallbacks = {
+      onBossWarning: (stageCfg) => {
+        if (this.ui.warningSub) this.ui.warningSub.textContent = stageCfg.bossSubtitle;
+        if (this.ui.bossName) this.ui.bossName.textContent = stageCfg.bossName;
+        this.ui.warningBanner.classList.remove('hidden');
+      },
+      onWarningEnd: () => {
+        this.ui.warningBanner.classList.add('hidden');
+        this.ui.bossHud.classList.remove('hidden');
+      },
+      onBossDefeated: () => {
+        this.ui.bossHud.classList.add('hidden');
+        window.setTimeout(() => {
+          if (this.state === 'playing') this._endGame(true);
+        }, 1600);
+      },
+    };
+
     this._initFighterSelector();
     this._bindUI();
     this._bindInput();
@@ -1660,17 +1694,9 @@ class SkyThunderGame {
     }
 
     // 5. 自動射擊（含紅火神、藍雷射、紫彎曲追蹤電漿、M/H 副武器）
-    const onEnemyHit = (target, owner, killed) => {
-      if (killed) {
-        this.director.handleEnemyKilled(target, owner);
-      } else {
-        this.audio.playHit();
-      }
-    };
-
     for (const pl of this.players) {
       if (!pl.enabled) continue;
-      this.weapons.firePlayerWeapons(pl, dt, targets, onEnemyHit);
+      this.weapons.firePlayerWeapons(pl, dt, targets, this._onEnemyHit);
     }
 
     // 6. 更新子彈、集束炸彈、道具與碰撞偵測
@@ -1678,35 +1704,13 @@ class SkyThunderGame {
       dt,
       this.players,
       targets,
-      onEnemyHit,
-      (hitPlayer) => {
-        hitPlayer.onHit(this.fx, this.audio);
-        this.weapons.hidePlayerPlasma(hitPlayer.id);
-      },
-      (picker, pickup) => {
-        picker.applyPickup(pickup);
-        this.audio.playPickup(pickup.kind !== 'MEDAL');
-      }
+      this._onEnemyHit,
+      this._onPlayerHit,
+      this._onPlayerPickup
     );
 
     // 7. 敵機波次導演與 Boss 更新
-    this.director.update(dt, this.players, {
-      onBossWarning: (stageCfg) => {
-        if (this.ui.warningSub) this.ui.warningSub.textContent = stageCfg.bossSubtitle;
-        if (this.ui.bossName) this.ui.bossName.textContent = stageCfg.bossName;
-        this.ui.warningBanner.classList.remove('hidden');
-      },
-      onWarningEnd: () => {
-        this.ui.warningBanner.classList.add('hidden');
-        this.ui.bossHud.classList.remove('hidden');
-      },
-      onBossDefeated: () => {
-        this.ui.bossHud.classList.add('hidden');
-        window.setTimeout(() => {
-          if (this.state === 'playing') this._endGame(true);
-        }, 1600);
-      },
-    });
+    this.director.update(dt, this.players, this._directorCallbacks);
 
     // 8. 檢查是否全軍覆沒（Game Over）
     const anyAliveOrRespawning =

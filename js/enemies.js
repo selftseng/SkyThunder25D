@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101';
 import { createPBRArmorMaps } from './sprites.js?v=20270101';
-import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101d';
+import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101g';
 
 let nextTargetId = 1;
 

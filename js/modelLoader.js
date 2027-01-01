@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 // 各敵軍單位在戰場上的標準目標尺寸（世界單位）
 const DEFAULT_TARGET_SIZE = {
@@ -41,6 +42,10 @@ export async function preloadEnemyModels() {
   }
 
   const loader = new GLTFLoader();
+  // 掛載 Draco 幾何壓縮解碼器，完整相容 Sketchfab 與開源 Draco 壓縮 .glb 模型
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+  loader.setDRACOLoader(dracoLoader);
   const tasks = [];
 
   const enemiesCfg = manifest?.enemies;
@@ -123,6 +128,8 @@ function _normalizeGLTFScene(rawScene, baseTarget, cfg) {
     for (const mat of mats) {
       if (!mat) continue;
       if ('envMapIntensity' in mat) mat.envMapIntensity = 0.55;
+      // 手機端使用 mediump 精度可大幅減少片元著色器耗能且肉眼無差異
+      mat.precision = 'mediump';
       mat.needsUpdate = true;
     }
   });
