@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101';
 import { createPBRArmorMaps } from './sprites.js?v=20270101';
+import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel } from './modelLoader.js?v=20270101c';
 
 let nextTargetId = 1;
 
@@ -184,6 +185,12 @@ class EnemyUnit {
   }
 
   _buildMesh() {
+    // 若 assets/models/manifest.json 已設定對應寫實 .glb 3D 模型，優先自動載入使用
+    if (hasCustomEnemyModel(this.type)) {
+      const customMesh = cloneEnemyModel(this.type);
+      if (customMesh) return customMesh;
+    }
+
     const g = new THREE.Group();
     const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.65, envMapIntensity: 0.4 });
     const trackMat = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.92, metalness: 0.15, envMapIntensity: 0.2 });
@@ -1628,6 +1635,9 @@ export class EnemyDirector {
     this.bossSpawned = false;
     this.bossDefeated = false;
     this.warningTimer = 0;
+
+    // 背景非同步預載 assets/models/manifest.json 中啟用的外部寫實 GLB 敵軍模型
+    preloadEnemyModels();
   }
 
   reset(stageCfg = STAGES[0], diffCfg = DIFFICULTY_CFG.normal) {
@@ -1644,6 +1654,9 @@ export class EnemyDirector {
     this.bossSpawned = false;
     this.bossDefeated = false;
     this.warningTimer = 0;
+
+    // 背景非同步預載 assets/models/manifest.json 中啟用的外部寫實 GLB 敵軍模型
+    preloadEnemyModels();
   }
 
   getTargets() {

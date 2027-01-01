@@ -1,0 +1,47 @@
+{
+  "_comment": "將從 Sketchfab 下載的免費寫實 .glb 檔案放入 assets/models/ 資料夾，並將檔名填入下方對應單位的 file 欄位即可自動啟用。留空則沿用內建 PBR 3D 模型。",
+  "enemies": {
+    "scout": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0
+    },
+    "interceptor": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0
+    },
+    "bomber": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0
+    },
+    "carrier": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0
+    },
+    "tank": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0.45
+    },
+    "turret": {
+      "file": "",
+      "scale": 1.0,
+      "rotY": 0,
+      "rotX": 0,
+      "offsetY": 0.35
+    }
+  }
+}
