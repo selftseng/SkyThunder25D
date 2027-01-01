@@ -489,7 +489,8 @@ class EnemyUnit {
 
       this.turretHead.add(turretBody, bustleRack, hatch, optic, mg, barrel, evacuator, muzzle);
       g.add(hull, rearGrille, frontEra, trackL, trackR, skirtL, skirtR, this.turretHead);
-      g.scale.setScalar(1.16);
+      // 貼合高空 2.5D 透視比例，讓戰車精巧行駛於單一車道內
+      g.scale.setScalar(0.78);
     } else if (this.type === 'turret') {
       // 高精細消光強化防空碉堡砲台（牢牢釘死地面絕不滑動 + 旋轉雷達天線 + 雙聯裝散熱套筒高射砲）
       const mat = makePBRMat(`${this.stageKey}_ground`, 0.8, 0.28);
