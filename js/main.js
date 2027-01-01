@@ -909,6 +909,7 @@ class SkyThunderGame {
     this.difficultyId = 'normal'; // 'easy' | 'normal' | 'hard'
     this.currentStageIdx = 0; // 0..7
     this.campaignLoadout = null; // 紀錄通關後繼承至下一關的武器與分數狀態
+    this.autoNextTimer = null; // 第 1~7 關短暫顯示分數後自動跳轉下一關計時器
     this.selectedFighterId = FIGHTER_ROSTER[0].id;
     this.elapsed = 0;
     this.hintTimer = 0;
@@ -1093,6 +1094,7 @@ class SkyThunderGame {
       aiBoostHint: document.getElementById('ai-boost-hint'),
       btnNextStage: document.getElementById('btn-next-stage'),
       btnRetry: document.getElementById('btn-retry'),
+      btnBackMenu: document.getElementById('btn-back-menu'),
       btnMute: document.getElementById('btn-mute'),
       btnPauseMute: document.getElementById('btn-pause-mute'),
       resultTitle: document.getElementById('result-title'),
@@ -1346,6 +1348,10 @@ class SkyThunderGame {
   }
 
   startGame(keepProgress = false) {
+    if (this.autoNextTimer) {
+      window.clearTimeout(this.autoNextTimer);
+      this.autoNextTimer = null;
+    }
     this.audio.init();
     this.weapons.reset();
     this.fx.reset();
@@ -1450,6 +1456,10 @@ class SkyThunderGame {
   }
 
   showMenu() {
+    if (this.autoNextTimer) {
+      window.clearTimeout(this.autoNextTimer);
+      this.autoNextTimer = null;
+    }
     this.state = 'menu';
     this.audio.stopBGM();
     this.ui.hud.classList.add('hidden');
@@ -1459,6 +1469,10 @@ class SkyThunderGame {
   }
 
   _endGame(cleared) {
+    if (this.autoNextTimer) {
+      window.clearTimeout(this.autoNextTimer);
+      this.autoNextTimer = null;
+    }
     this.state = cleared ? 'clear' : 'gameover';
     this.pointerActive = false;
     this.audio.stopBGM();
@@ -1466,9 +1480,11 @@ class SkyThunderGame {
     const stageCfg = STAGES[this.currentStageIdx] || STAGES[0];
     const hasNext = cleared && this.currentStageIdx < STAGES.length - 1;
     const nextStage = hasNext ? STAGES[this.currentStageIdx + 1] : null;
+    const isCampaignComplete = cleared && !hasNext;
+    const total = this.p1.score + (this.twoPlayerMode ? this.p2.score : 0);
 
     if (hasNext) {
-      // 儲存通關當下的完整武裝與分數，確保無論直接點「進入下一關」或回選單選下一關都能完整繼承
+      // 儲存通關當下的完整武裝與分數，自動接續至下一關
       this.campaignLoadout = {
         nextStageIdx: this.currentStageIdx + 1,
         fighterId: this.selectedFighterId,
@@ -1489,15 +1505,13 @@ class SkyThunderGame {
           score: this.p2.score,
         },
       };
-      this.ui.btnNextStage.textContent = `進入第 ${nextStage.id} 關：${nextStage.shortName}（保留武器）`;
     } else {
       this.campaignLoadout = null;
     }
 
-    const isCampaignComplete = cleared && !hasNext;
     this.ui.resultBadge.textContent = cleared
       ? hasNext
-        ? `戰役進度 ${stageCfg.id} / ${STAGES.length}｜${stageCfg.shortName} MISSION ACCOMPLISHED`
+        ? `戰役進度 ${stageCfg.id} / ${STAGES.length}｜${stageCfg.shortName} CLEAR`
         : '🏆 CAMPAIGN COMPLETE — ALL 8 STAGES CONQUERED!'
       : `${stageCfg.shortName} MISSION FAILED`;
     this.ui.resultTitle.textContent = cleared
@@ -1506,28 +1520,49 @@ class SkyThunderGame {
         : '全戰域制空制霸！'
       : 'GAME OVER';
 
-    const total = this.p1.score + (this.twoPlayerMode ? this.p2.score : 0);
     if (this.ui.campaignClearBanner) {
-      this.ui.campaignClearBanner.classList.toggle('hidden', !isCampaignComplete);
-      if (isCampaignComplete) {
+      if (hasNext) {
+        // 第 1~7 關：顯示自動銜接下一關提示條，無需點擊按鈕
+        this.ui.campaignClearBanner.classList.remove('hidden');
+        this.ui.campaignRank.textContent = `NEXT ▸ STAGE ${nextStage.id}：${nextStage.shortName}`;
+        this.ui.campaignClearDesc.textContent = '保留全部武器與分數，即將自動進入下一戰區...';
+      } else if (isCampaignComplete) {
+        // 第 8 關最終通關：呈現完整通關榮譽畫面
+        this.ui.campaignClearBanner.classList.remove('hidden');
         const diffCfg = DIFFICULTY_CFG[this.difficultyId] || DIFFICULTY_CFG.normal;
         const fighter = FIGHTER_ROSTER.find((f) => f.id === this.selectedFighterId) || FIGHTER_ROSTER[0];
         const rank = total >= 120000 ? 'ACE RANK S+' : total >= 70000 ? 'ACE RANK S' : 'ACE RANK A';
         this.ui.campaignRank.textContent = `★ ${rank} ★`;
         this.ui.campaignClearDesc.textContent = `已連續制霸 1~8 關（都市前線 → 黑洞墳場）｜難度：${diffCfg.name}｜戰機：${fighter.code} ${fighter.name}`;
+      } else {
+        this.ui.campaignClearBanner.classList.add('hidden');
       }
     }
 
-    this.ui.btnNextStage.classList.toggle('hidden', !hasNext);
-    // 過關且有下一關時隱藏「再次出擊」避免誤按重置武器；全破第 8 關時改為「從第 1 關重新挑戰」絕不重複第 8 關
+    // 第 1~7 關過關自動跳轉，不顯示任何手動按鈕；僅第 8 關全破或 Game Over 時顯示按鈕
+    this.ui.btnNextStage.classList.add('hidden');
     this.ui.btnRetry.classList.toggle('hidden', hasNext);
+    this.ui.btnBackMenu?.classList.toggle('hidden', hasNext);
     this.ui.btnRetry.textContent = isCampaignComplete ? '從第 1 關重新挑戰（NEW CAMPAIGN）' : '再次出擊';
+
     this.ui.resultP1.textContent = String(Math.floor(this.p1.score)).padStart(6, '0');
     this.ui.resultP2Row.classList.toggle('hidden', !this.twoPlayerMode);
     this.ui.resultP2.textContent = String(Math.floor(this.p2.score)).padStart(6, '0');
     this.ui.resultTotal.textContent = String(Math.floor(total)).padStart(6, '0');
 
     this.ui.result.classList.remove('hidden');
+
+    if (hasNext) {
+      // 短暫展示目前分數 2.6 秒後自動銜接下一關
+      this.autoNextTimer = window.setTimeout(() => {
+        this.autoNextTimer = null;
+        if (this.state === 'clear') {
+          this.currentStageIdx = Math.min(STAGES.length - 1, this.currentStageIdx + 1);
+          this._syncStageButtons();
+          this.startGame(true);
+        }
+      }, 2600);
+    }
   }
 
   /* ================== Delta Time 主迴圈 ================== */
