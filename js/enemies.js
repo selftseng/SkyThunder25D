@@ -1097,26 +1097,67 @@ class StageBoss {
 
       this.chassis.add(lowerHull, flightDeck, catapultC, angledRunway, deckBorderL);
     } else if (this.stageKey === 'volcano') {
-      // Stage 6：火山熔岩巨型鑽探機甲 VULCAN DRILLER（黑曜石重裝機甲＋雙巨型旋轉電漿鑽頭臂）
-      this.sidePartOffsetX = 3.45;
+      // Stage 6：超高寫實火山熔岩重工業鑽探機甲 VULCAN DRILLER（雙層鑄鋼斜角主體＋熔岩格柵散熱口＋高爐冷卻塔＋液壓支腿）
+      this.sidePartOffsetX = 3.55;
       this.sidePartOffsetZ = 1.45;
       coreBaseColor = 0xff6b2b;
       coreEmissiveColor = 0xea580c;
       ringColor = 0xfbbf24;
-      const hull = new THREE.Mesh(
-        createExtrudedShape([[-2.5, 2.3], [-3.4, 0.3], [-2.8, -2.5], [2.8, -2.5], [3.4, 0.3], [2.5, 2.3]], 1.55, 0.14),
+
+      const lavaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+      const emberGlowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+
+      // 主體雙層斜角鑄鋼裝甲殼＋前置耐高溫熔岩防濺護板
+      const lowerBody = new THREE.Mesh(
+        createExtrudedShape([[-2.35, 2.55], [-3.45, 0.55], [-3.15, -2.35], [-1.95, -2.95], [1.95, -2.95], [3.15, -2.35], [3.45, 0.55], [2.35, 2.55]], 1.28, 0.16),
         armorMat
       );
-      const lavaVent = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.2, 0.55), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
-      lavaVent.position.set(0, 0.88, 1.45);
-      for (const sx of [-1.7, 1.7]) {
-        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 1.4, 8), darkMetal);
-        chimney.position.set(sx, 1.15, -1.65);
-        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 8), new THREE.MeshBasicMaterial({ color: 0xff8800 }));
-        ember.position.set(sx, 1.88, -1.65);
-        this.chassis.add(chimney, ember);
+      const upperCowl = new THREE.Mesh(
+        createExtrudedShape([[-1.85, 1.85], [-2.55, 0.15], [-2.15, -2.1], [2.15, -2.1], [2.55, 0.15], [1.85, 1.85]], 0.56, 0.1),
+        accentMat
+      );
+      upperCowl.position.y = 0.78;
+
+      // 艦首嵌入式熔岩高爐格柵（帶 5 根耐高溫鋼條遮罩，去除方塊感）
+      const furnaceCore = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.34, 0.25), lavaGlowMat);
+      furnaceCore.position.set(0, 0.42, 2.48);
+      for (let gx = -1.2; gx <= 1.2; gx += 0.6) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.34), darkMetal);
+        rib.position.set(gx, 0.42, 2.52);
+        this.chassis.add(rib);
       }
-      this.chassis.add(hull, lavaVent);
+
+      // 兩側 4 支重工業液壓穩定裝甲支腿＋高壓熔岩冷卻管線
+      for (const side of [-1, 1]) {
+        for (const lz of [-1.85, -0.35]) {
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 1.85, 8), darkMetal);
+          strut.position.set(side * 3.1, -0.55, lz);
+          strut.rotation.z = side * 0.42;
+          const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.4, 8), pistonMat);
+          piston.position.set(side * 2.85, -0.35, lz + 0.22);
+          piston.rotation.z = side * 0.42;
+          this.chassis.add(strut, piston);
+        }
+        // 高壓冷卻導管（連接高爐排氣塔與核心）
+        const pipe = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 6, 12, Math.PI * 0.75), darkMetal);
+        pipe.position.set(side * 1.65, 0.92, -0.75);
+        pipe.rotation.y = side * 0.5;
+        this.chassis.add(pipe);
+      }
+
+      // 背部雙高爐熔岩散熱煙囪塔（錐形鋼構＋頂部發光熔岩渦流口＋外圍散熱環）
+      for (const sx of [-1.75, 1.75]) {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.72, 1.65, 10), darkMetal);
+        tower.position.set(sx, 1.25, -1.85);
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.09, 6, 14), accentMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(sx, 1.72, -1.85);
+        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.12, 10), emberGlowMat);
+        ember.position.set(sx, 2.08, -1.85);
+        this.chassis.add(tower, collar, ember);
+      }
+
+      this.chassis.add(lowerBody, upperCowl, furnaceCore);
     } else if (this.stageKey === 'glacier') {
       // Stage 7：極地八足重裝冰原要塞 FROSTBITE CRAB（巨型八角甲殼＋8 支會動態擺動的機械蟹足＋冰晶巨螯）
       this.sidePartOffsetX = 3.95;
@@ -1375,17 +1416,39 @@ class StageBoss {
     }
 
     if (this.stageKey === 'volcano') {
-      // S6 火山鑽探機甲：巨型旋轉電漿鑽頭臂（直接當作可破壞左右武裝！）
-      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.15, 1.55), accentMat);
+      // S6 火山鑽探機甲：重工業斜角裝甲肩罩＋雙液壓推桿＋多段螺旋合金高溫電漿巨鑽
+      const shoulderArmor = new THREE.Mesh(
+        createExtrudedShape([[-0.72, 0.95], [-0.95, 0.1], [-0.82, -1.05], [0.82, -1.05], [0.95, 0.1], [0.72, 0.95]], 0.95, 0.12),
+        accentMat
+      );
+      const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.92, 0.45, 12), darkMat);
+      bearing.rotation.x = Math.PI / 2;
+      bearing.position.set(0, 0, 0.85);
+      for (const px of [-0.52, 0.52]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.1, 8), pistonMat);
+        rod.rotation.x = Math.PI / 2;
+        rod.position.set(px, 0.35, 0.72);
+        g.add(rod);
+      }
+
       const drillGroup = new THREE.Group();
-      drillGroup.position.set(0, 0, 1.8);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.9, 6), pistonMat);
+      drillGroup.position.set(0, 0, 2.05);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2.85, 8), pistonMat);
       cone.rotation.x = Math.PI / 2;
-      const magmaRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.12, 6, 12), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
-      magmaRing.position.z = -0.8;
-      drillGroup.add(cone, magmaRing);
+      // 3 片交錯重型合金切削鑽刃＋雙道熾熱電漿加熱環
+      for (let b = 0; b < 3; b++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, 2.05), darkMat);
+        fin.rotation.z = (b * Math.PI) / 3;
+        fin.position.z = -0.25;
+        drillGroup.add(fin);
+      }
+      const magmaRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.1, 6, 14), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+      magmaRing1.position.z = -0.95;
+      const magmaRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.08, 6, 14), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      magmaRing2.position.z = 0.05;
+      drillGroup.add(cone, magmaRing1, magmaRing2);
       this.bossSpinners.push(drillGroup);
-      g.add(shoulder, drillGroup);
+      g.add(shoulderArmor, bearing, drillGroup);
       return g;
     }
 
