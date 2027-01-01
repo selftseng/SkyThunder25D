@@ -859,31 +859,92 @@ class StageBoss {
       deckStripe.position.set(0, 0.84, -0.2);
       this.chassis.add(wingHull, flightDeck, deckStripe);
     } else if (this.stageKey === 'desert') {
-      // Stage 3：沙漠重裝四履帶陸上巡洋戰艦 SANDSTORM FORTRESS（寬大厚重裝甲堡壘＋前推土防盾＋雷達碟）
-      this.sidePartOffsetX = 3.7;
-      this.sidePartOffsetZ = 0.4;
+      // Stage 3：高寫實沙漠重裝四履帶陸上巡洋戰艦 SANDSTORM FORTRESS（去積木化：斜角裝甲履帶總成＋負重輪＋V型破障盾＋多層斜切艦橋）
+      this.sidePartOffsetX = 3.75;
+      this.sidePartOffsetZ = 0.45;
       coreBaseColor = 0xf59e0b;
       coreEmissiveColor = 0xd97706;
       ringColor = 0xfde047;
-      for (const tx of [-3.3, -1.9, 1.9, 3.3]) {
-        const track = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.15, 5.8), darkMetal);
-        track.position.set(tx, 0.58, 0);
-        this.root.add(track);
+
+      // 4 組帶前後斜角與立體負重輪的重型履帶裝甲模組（取代方塊長盒）
+      const trackHullGeo = createExtrudedShape([[-0.48, 2.85], [-0.52, -2.85], [0.52, -2.85], [0.48, 2.85]], 0.92, 0.12);
+      const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.18, 10);
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (const tx of [-3.35, -1.95, 1.95, 3.35]) {
+        const trackPod = new THREE.Group();
+        trackPod.position.set(tx, 0.46, 0);
+        const tread = new THREE.Mesh(trackHullGeo, SHARED_TRACK_MAT);
+        const skirt = new THREE.Mesh(
+          createExtrudedShape([[-0.56, 2.55], [-0.58, -2.55], [0.58, -2.55], [0.56, 2.55]], 0.22, 0.04),
+          armorMat
+        );
+        skirt.position.y = 0.36;
+        trackPod.add(tread, skirt);
+        // 外側履帶加裝 5 顆立體負重輪增強機械寫實感
+        if (Math.abs(tx) > 2.5) {
+          const sideSign = Math.sign(tx);
+          for (let w = -2; w <= 2; w++) {
+            const wh = new THREE.Mesh(wheelGeo, pistonMat);
+            wh.position.set(sideSign * 0.54, -0.14, w * 1.08);
+            trackPod.add(wh);
+          }
+        }
+        this.root.add(trackPod);
       }
+
+      // 多層斜切複合裝甲主艦體＋背部引擎散熱百葉窗＋雙排重型排氣管
       const fortressHull = new THREE.Mesh(
-        createExtrudedShape([[-3.0, 2.7], [-3.8, 1.2], [-3.6, -2.6], [3.6, -2.6], [3.8, 1.2], [3.0, 2.7]], 1.45, 0.15),
+        createExtrudedShape([[-2.65, 2.95], [-3.75, 1.35], [-3.65, -2.55], [-2.5, -3.15], [2.5, -3.15], [3.65, -2.55], [3.75, 1.35], [2.65, 2.95]], 1.32, 0.16),
         armorMat
       );
-      const ramBlade = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.72, 0.75), accentMat);
-      ramBlade.position.set(0, 0.1, 2.95);
-      ramBlade.rotation.x = 0.35;
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.85, 2.6), accentMat);
-      bridge.position.set(0, 0.98, -0.75);
-      const radarDish = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.18, 0.45, 12), pistonMat);
-      radarDish.position.set(0, 1.65, -1.4);
-      radarDish.rotation.x = 0.45;
-      this.bossSpinners.push(radarDish);
-      this.chassis.add(fortressHull, ramBlade, bridge, radarDish);
+      const upperGlacis = new THREE.Mesh(
+        createExtrudedShape([[-2.1, 2.35], [-2.85, 0.7], [-2.65, -2.35], [2.65, -2.35], [2.85, 0.7], [2.1, 2.35]], 0.45, 0.08),
+        accentMat
+      );
+      upperGlacis.position.y = 0.78;
+
+      // V 型重型前推土破障裝甲盾＋金屬加強斜肋
+      const ramL = new THREE.Mesh(
+        createExtrudedShape([[-3.3, 0.35], [-0.05, 0.95], [-0.05, 0.15], [-3.1, -0.35]], 0.58, 0.06),
+        darkMetal
+      );
+      ramL.position.set(0, -0.05, 2.85);
+      const ramR = ramL.clone();
+      ramR.scale.x = -1;
+      for (const rx of [-2.2, -1.1, 1.1, 2.2]) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.75, 5), pistonMat);
+        tooth.rotation.x = Math.PI / 2;
+        tooth.position.set(rx, -0.05, 3.45);
+        this.chassis.add(tooth);
+      }
+
+      // 寫實斜角裝甲指揮艦橋（含防彈玻璃觀測縫＋旋轉相控陣雷達＋通訊天線＋雙排氣煙囪）
+      const bridge = new THREE.Mesh(
+        createExtrudedShape([[-1.75, 1.05], [-2.15, -0.2], [-1.95, -1.25], [1.95, -1.25], [2.15, -0.2], [1.75, 1.05]], 0.78, 0.09),
+        accentMat
+      );
+      bridge.position.set(0, 1.2, -1.35);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.16), makeGlassMat(0x0c1a2e, 0xf59e0b));
+      visor.position.set(0, 1.38, -0.32);
+
+      const radarMount = new THREE.Group();
+      radarMount.position.set(0, 1.92, -1.55);
+      const radarPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.45, 8), darkMetal);
+      const radarArray = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.28, 0.18), pistonMat);
+      radarArray.position.y = 0.26;
+      radarMount.add(radarPedestal, radarArray);
+      this.bossSpinners.push(radarMount);
+
+      for (const ex of [-2.25, 2.25]) {
+        const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.95, 8), darkMetal);
+        exhaust.position.set(ex, 1.15, -2.55);
+        exhaust.rotation.x = -0.28;
+        const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 2.1, 5), pistonMat);
+        antenna.position.set(ex * 0.85, 2.2, -2.1);
+        this.chassis.add(exhaust, antenna);
+      }
+
+      this.chassis.add(fortressHull, upperGlacis, ramL, ramR, bridge, visor, radarMount);
     } else if (this.stageKey === 'maglev') {
       // Stage 4：賽博龐克超重型磁浮裝甲砲車 HYPERION EXPRESS（狹長超流線尖首砲車＋霓虹磁浮導軌）
       this.sidePartOffsetX = 3.65;
@@ -1111,16 +1172,42 @@ class StageBoss {
     }
 
     if (this.stageKey === 'desert') {
-      // S3 沙漠堡壘：重型八聯裝飛彈發射箱＋長管沙漠榴彈砲
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.05, 2.2), accentMat);
-      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 3.1, 8), darkMat);
-      cannon.rotation.x = Math.PI / 2;
-      cannon.position.set(side * -0.25, 0.1, 1.7);
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.72, 1.15), darkMat);
-      pod.position.set(side * 0.65, 0.52, 0.3);
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-      glow.position.set(side * 0.65, 0.52, 0.9);
-      g.add(box, cannon, pod, glow);
+      // S3 沙漠堡壘：斜角重型雙聯裝 155mm 榴彈砲塔（帶抽煙器、制退器）＋側掛六聯裝蜂巢飛彈發射管
+      const turretRing = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.18, 0.32, 12), darkMat);
+      turretRing.position.y = -0.3;
+      const turretArmor = new THREE.Mesh(
+        createExtrudedShape([[-0.76, 1.18], [-1.06, 0.1], [-0.9, -1.25], [0.9, -1.25], [1.06, 0.1], [0.76, 1.18]], 0.86, 0.1),
+        accentMat
+      );
+      const optic = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.32), makeGlassMat(0x0c1a2e, 0xf59e0b));
+      optic.position.set(side * -0.35, 0.56, 0.45);
+      for (const bx of [-0.3, 0.3]) {
+        const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.95, 8), accentMat);
+        jacket.rotation.x = Math.PI / 2;
+        jacket.position.set(bx, 0.12, 1.15);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.05, 8), darkMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(bx, 0.12, 2.05);
+        const evac = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.45, 8), pistonMat);
+        evac.rotation.x = Math.PI / 2;
+        evac.position.set(bx, 0.12, 1.85);
+        const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.28, 8), darkMat);
+        muzzle.rotation.x = Math.PI / 2;
+        muzzle.position.set(bx, 0.12, 3.55);
+        g.add(jacket, barrel, evac, muzzle);
+      }
+      // 側掛六聯裝圓筒飛彈發射巢
+      const podFrame = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 1.15), darkMat);
+      podFrame.position.set(side * 0.92, 0.38, -0.1);
+      for (let my = -0.12; my <= 0.12; my += 0.24) {
+        for (let mx = -0.2; mx <= 0.2; mx += 0.2) {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.24, 6), pistonMat);
+          tube.rotation.x = Math.PI / 2;
+          tube.position.set(side * 0.92 + mx, 0.38 + my, -0.05);
+          g.add(tube);
+        }
+      }
+      g.add(turretRing, turretArmor, optic, podFrame);
       return g;
     }
 
