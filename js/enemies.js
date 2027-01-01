@@ -1014,33 +1014,88 @@ class StageBoss {
 
       this.chassis.add(mainChassis, upperDeck, cockpit, noseBlade);
     } else if (this.stageKey === 'ocean') {
-      // Stage 5：太平洋超巨型雙艦島航空母艦 AEGIS TITAN CVN-09（巨幅斜角飛行甲板＋黃白跑道標線＋雙神盾雷達艦島）
-      this.sidePartOffsetX = 3.9;
-      this.sidePartOffsetZ = 0.6;
+      // Stage 5：超高寫實核動力雙艦島超級航空母艦 AEGIS TITAN CVN-09（尖首水線艦體＋外飄斜角飛行甲板＋階梯神盾艦島＋升降機＋尾流）
+      this.sidePartOffsetX = 4.05;
+      this.sidePartOffsetZ = 0.65;
       coreBaseColor = 0x38bdf8;
       coreEmissiveColor = 0x0284c7;
       ringColor = 0xfacc15;
-      this.chassis.position.y = 1.55;
-      const carrierDeck = new THREE.Mesh(
-        createExtrudedShape([[-2.6, 4.4], [-3.8, 1.4], [-3.6, -4.0], [3.6, -4.0], [3.8, 1.4], [2.6, 4.4]], 1.4, 0.14),
+      this.chassis.position.y = 1.45;
+
+      const yellowMarkMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const whiteMarkMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+      const wakeMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.42 });
+
+      // 下層流線尖首破浪船體＋艦尾雙螺旋槳白沫尾流
+      const lowerHull = new THREE.Mesh(
+        createExtrudedShape([[0, 5.1], [2.1, 3.6], [2.9, 1.2], [2.8, -3.9], [1.9, -4.6], [-1.9, -4.6], [-2.8, -3.9], [-2.9, 1.2], [-2.1, 3.6]], 0.95, 0.14),
+        darkMetal
+      );
+      lowerHull.position.y = -0.35;
+      for (const wx of [-1.25, 1.25]) {
+        const wake = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.8, 6), wakeMat);
+        wake.rotation.x = -Math.PI / 2;
+        wake.position.set(wx, -0.55, -5.6);
+        this.chassis.add(wake);
+      }
+
+      // 上層寬幅外飄斜角飛行甲板＋兩側戰機升降機平台
+      const flightDeck = new THREE.Mesh(
+        createExtrudedShape([[-2.35, 4.75], [-3.95, 2.1], [-4.15, -1.6], [-3.55, -4.35], [3.55, -4.35], [3.95, -1.4], [3.75, 2.2], [2.35, 4.75]], 0.42, 0.06),
         armorMat
       );
-      // 飛行甲板起飛標線與阻攔索條紋
-      const runwayLine = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 7.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      runwayLine.position.set(0, 0.78, 0.2);
-      const angledLine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 6.2), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
-      angledLine.position.set(-1.35, 0.78, 0.4);
-      angledLine.rotation.y = 0.18;
-      // 雙神盾艦島指揮塔＋旋轉雷達陣列
-      for (const ix of [-2.8, 2.8]) {
-        const island = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 2.6), accentMat);
-        island.position.set(ix, 1.45, -1.6);
-        const radarBar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.26), pistonMat);
-        radarBar.position.set(ix, 2.55, -1.6);
-        this.bossSpinners.push(radarBar);
-        this.chassis.add(island, radarBar);
+      flightDeck.position.y = 0.42;
+
+      for (const [ex, ez] of [[-4.15, 0.6], [4.15, -0.6]]) {
+        const elev = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 1.85), accentMat);
+        elev.position.set(ex, 0.44, ez);
+        this.chassis.add(elev);
       }
-      this.chassis.add(carrierDeck, runwayLine, angledLine);
+
+      // 電磁彈射軌槽、黃白雙色斜角降落跑道標線與阻攔索
+      const catapultC = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 8.2), yellowMarkMat);
+      catapultC.position.set(0.35, 0.67, 0.15);
+      const angledRunway = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 6.8), whiteMarkMat);
+      angledRunway.position.set(-1.35, 0.67, -0.2);
+      angledRunway.rotation.y = 0.19;
+      const deckBorderL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 6.2), yellowMarkMat);
+      deckBorderL.position.set(-2.55, 0.67, -0.5);
+      deckBorderL.rotation.y = 0.19;
+      for (const az of [-2.4, -2.9, -3.4]) {
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.06), pistonMat);
+        wire.position.set(-1.6, 0.67, az);
+        this.chassis.add(wire);
+      }
+
+      // 雙側寫實階梯式神盾相控陣艦島（取代大方塊：斜切主艦橋＋環景防彈玻璃＋匿蹤錐形桅杆＋旋轉雷達＋航空紅燈）
+      const redLightMat = new THREE.MeshBasicMaterial({ color: 0xff2a44 });
+      for (const ix of [-2.95, 2.95]) {
+        const islandGroup = new THREE.Group();
+        islandGroup.position.set(ix, 0.65, -2.05);
+        const baseTier = new THREE.Mesh(
+          createExtrudedShape([[-0.52, 1.45], [-0.66, 0.4], [-0.62, -1.35], [0.62, -1.35], [0.66, 0.4], [0.52, 1.45]], 0.95, 0.06),
+          accentMat
+        );
+        const upperTier = new THREE.Mesh(
+          createExtrudedShape([[-0.42, 0.85], [-0.5, -0.85], [0.5, -0.85], [0.42, 0.85]], 0.68, 0.05),
+          accentMat
+        );
+        upperTier.position.set(0, 0.82, -0.1);
+        const bridgeGlass = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.2, 1.35), makeGlassMat(0x061b2e, 0x38bdf8));
+        bridgeGlass.position.set(0, 1.05, 0.15);
+        // 匿蹤錐形整合主桅杆＋旋轉空管雷達條
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.34, 1.35, 6), darkMetal);
+        mast.position.set(0, 1.85, -0.25);
+        const radarBar = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 0.24), pistonMat);
+        radarBar.position.set(0, 2.62, -0.25);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), redLightMat);
+        beacon.position.set(0, 2.78, -0.25);
+        this.bossSpinners.push(radarBar);
+        islandGroup.add(baseTier, upperTier, bridgeGlass, mast, radarBar, beacon);
+        this.chassis.add(islandGroup);
+      }
+
+      this.chassis.add(lowerHull, flightDeck, catapultC, angledRunway, deckBorderL);
     } else if (this.stageKey === 'volcano') {
       // Stage 6：火山熔岩巨型鑽探機甲 VULCAN DRILLER（黑曜石重裝機甲＋雙巨型旋轉電漿鑽頭臂）
       this.sidePartOffsetX = 3.45;
@@ -1292,19 +1347,30 @@ class StageBoss {
     }
 
     if (this.stageKey === 'ocean') {
-      // S5 海上航母：三聯裝大型海軍艦砲塔＋神盾垂直飛彈發射井（VLS）
-      const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.95, 10), accentMat);
-      const vlsBox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.3), darkMat);
-      vlsBox.position.set(0, 0.55, -0.45);
+      // S5 海上航母：匿蹤多面三聯裝大型海軍艦砲塔＋獨立白色圓頂方陣近防快砲（CIWS）
+      const barbette = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.24, 0.42, 14), darkMat);
+      barbette.position.y = -0.22;
+      const stealthHood = new THREE.Mesh(
+        createExtrudedShape([[-0.72, 1.15], [-1.05, 0.1], [-0.88, -1.18], [0.88, -1.18], [1.05, 0.1], [0.72, 1.15]], 0.78, 0.12),
+        accentMat
+      );
       for (const bx of [-0.42, 0, 0.42]) {
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.75, 8), pistonMat);
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.78, 8), darkMat);
+        sleeve.rotation.x = Math.PI / 2;
+        sleeve.position.set(bx, 0.14, 1.15);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 2.85, 8), pistonMat);
         barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(bx, 0.15, 1.65);
-        g.add(barrel);
+        barrel.position.set(bx, 0.14, 2.15);
+        g.add(sleeve, barrel);
       }
-      const radar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      radar.position.set(0, 0.9, -0.45);
-      g.add(turretBase, vlsBox, radar);
+      // 獨立白色圓頂方陣近防砲（CIWS Phalanx）＋火控雷達
+      const ciwsBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.35, 10), darkMat);
+      ciwsBase.position.set(side * 0.55, 0.58, -0.52);
+      const ciwsDome = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 6, 10), pistonMat);
+      ciwsDome.position.set(side * 0.55, 0.92, -0.52);
+      const fireControl = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      fireControl.position.set(side * -0.32, 0.56, -0.45);
+      g.add(barbette, stealthHood, ciwsBase, ciwsDome, fireControl);
       return g;
     }
 
