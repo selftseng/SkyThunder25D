@@ -1,5 +1,5 @@
 {
-  "_comment": "嚴選低 Draw Call（<=16）、高精細且朝向 100% 正確的寫實 3D 模型；移除螢光單色染色，完整保留真實軍武 PBR 質感並兼顧手機 60 FPS 流暢度。",
+  "_comment": "僅保留實測外觀、朝向與效能皆 100% 完美的寫實 3D 模型（drone / F-15 / helicopter / S2 巨型空中堡壘），其餘 Boss 採用零卡頓專屬多階段變形寫實模型。",
   "enemies": {
     "scout": {
       "file": "drone.glb", "scale": 1.12, "rotY": 0, "rotX": 0, "offsetY": 0, "tint": "#c45b4a"
@@ -21,13 +21,13 @@
     }
   },
   "bosses": {
-    "city":      { "file": "boss_city.glb",    "scale": 1.02, "rotY": 0,   "rotX": 0, "offsetY": 0.25, "lazy": true },
-    "skyfort":   { "file": "boss_skyfort.glb", "scale": 1.15, "rotY": 180, "rotX": 0, "offsetY": 0.2,  "lazy": true },
+    "city":      { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
+    "skyfort":   { "file": "boss_skyfort.glb", "scale": 1.15, "rotY": 180, "rotX": 0, "offsetY": 0.2, "lazy": true },
     "desert":    { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "maglev":    { "file": "boss_maglev.glb",  "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0.2,  "lazy": true },
+    "maglev":    { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
     "ocean":     { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "volcano":   { "file": "boss_volcano.glb", "scale": 1.05, "rotY": 0,   "rotX": 0, "offsetY": 0.2,  "lazy": true },
-    "glacier":   { "file": "boss_glacier.glb", "scale": 1.05, "rotY": 0,   "rotX": 0, "offsetY": 0.2,  "lazy": true },
+    "volcano":   { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
+    "glacier":   { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
     "blackhole": { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 }
   }
 }

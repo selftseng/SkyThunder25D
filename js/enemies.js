@@ -777,8 +777,8 @@ class StageBoss {
   }
 
   _buildStageBossModel() {
-    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.85 });
-    const pistonMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.95 });
+    const darkMetal = SHARED_GUN_METAL;
+    const pistonMat = SHARED_ERA_MAT;
     const armorMat = makePBRMat(`${this.stageKey}_heavy`, 0.4, 0.68);
     const accentMat =
       this.stageKey === 'blackhole' ? makePBRMat('blackhole_ground', 0.28, 0.78) :
