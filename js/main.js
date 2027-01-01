@@ -8,7 +8,7 @@ import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES
 import { AudioEngine } from './audio.js?v=20270101n';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101o';
+import { EnemyDirector } from './enemies.js?v=20270101p';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,

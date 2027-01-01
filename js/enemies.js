@@ -946,24 +946,73 @@ class StageBoss {
 
       this.chassis.add(fortressHull, upperGlacis, ramL, ramR, bridge, visor, radarMount);
     } else if (this.stageKey === 'maglev') {
-      // Stage 4：賽博龐克超重型磁浮裝甲砲車 HYPERION EXPRESS（狹長超流線尖首砲車＋霓虹磁浮導軌）
-      this.sidePartOffsetX = 3.65;
-      this.sidePartOffsetZ = 0.75;
+      // Stage 4：高寫實賽博龐克超重型磁浮裝甲砲車 HYPERION EXPRESS（流線楔形車首＋防彈駕駛艙＋6組超導磁浮線圈＋雙向量噴嘴）
+      this.sidePartOffsetX = 3.75;
+      this.sidePartOffsetZ = 0.7;
       coreBaseColor = 0x22f3ff;
       coreEmissiveColor = 0x06b6d4;
       ringColor = 0xff2ec4;
-      const trainHull = new THREE.Mesh(
-        createExtrudedShape([[0, 4.4], [1.9, 2.6], [2.4, -3.5], [1.4, -4.1], [-1.4, -4.1], [-2.4, -3.5], [-1.9, 2.6]], 1.3, 0.12),
+
+      const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x22f3ff });
+      const magentaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2ec4 });
+
+      // 流線多段斜角裝甲主車體（車頭尖銳破風＋車身內收腰線＋車尾寬幅引擎室）
+      const mainChassis = new THREE.Mesh(
+        createExtrudedShape([[0, 4.75], [1.45, 3.3], [2.25, 1.4], [2.05, -0.4], [2.45, -2.6], [1.85, -4.1], [-1.85, -4.1], [-2.45, -2.6], [-2.05, -0.4], [-2.25, 1.4], [-1.45, 3.3]], 1.18, 0.14),
         armorMat
       );
-      const neonSpine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 7.2), new THREE.MeshBasicMaterial({ color: 0xff2ec4 }));
-      neonSpine.position.set(0, 0.76, 0.1);
-      for (const nx of [-2.25, 2.25]) {
-        const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 6.2), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
-        railGlow.position.set(nx, 0.25, -0.2);
-        this.chassis.add(railGlow);
+      // 上層楔形裝甲背脊＋斜角碳纖定風翼
+      const upperDeck = new THREE.Mesh(
+        createExtrudedShape([[0, 3.6], [1.1, 1.8], [1.55, -2.8], [-1.55, -2.8], [-1.1, 1.8]], 0.48, 0.08),
+        accentMat
+      );
+      upperDeck.position.y = 0.68;
+
+      // 流線防彈玻璃駕駛艙罩（車首前方）
+      const cockpit = new THREE.Mesh(
+        createExtrudedShape([[0, 1.4], [0.82, 0.2], [0.68, -0.8], [-0.68, -0.8], [-0.82, 0.2]], 0.34, 0.06),
+        makeGlassMat(0x061a2e, 0x22f3ff)
+      );
+      cockpit.position.set(0, 0.85, 2.35);
+
+      // 兩側 6 組懸浮超導磁浮線圈莢艙＋底部磁浮導軌能量光條
+      for (const side of [-1, 1]) {
+        const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 6.8), cyanGlowMat);
+        railGlow.position.set(side * 2.35, -0.18, -0.2);
+        const winglet = new THREE.Mesh(
+          createExtrudedShape([[0, 1.4], [side * 1.15, -0.3], [side * 0.95, -1.6], [0, -1.2]], 0.14, 0.03),
+          darkMetal
+        );
+        winglet.position.set(side * 2.0, 0.45, -2.4);
+        this.chassis.add(railGlow, winglet);
+
+        for (const mz of [1.8, -0.2, -2.2]) {
+          const coilHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.52, 8), darkMetal);
+          coilHousing.position.set(side * 2.25, -0.25, mz);
+          const coilRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.07, 6, 14), magentaGlowMat);
+          coilRing.rotation.x = Math.PI / 2;
+          coilRing.position.set(side * 2.25, -0.45, mz);
+          this.chassis.add(coilHousing, coilRing);
+        }
       }
-      this.chassis.add(trainHull, neonSpine);
+
+      // 車尾雙聯裝矩形向量加速噴嘴＋洋紅離子尾焰
+      for (const tx of [-0.95, 0.95]) {
+        const thruster = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.55, 0.85), darkMetal);
+        thruster.position.set(tx, 0.25, -4.15);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.45, 8), magentaGlowMat);
+        flame.rotation.x = -Math.PI / 2;
+        flame.position.set(tx, 0.25, -5.05);
+        this.chassis.add(thruster, flame);
+      }
+
+      // 車首磁能導流刀鋒
+      const noseBlade = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 4), pistonMat);
+      noseBlade.rotation.x = Math.PI / 2;
+      noseBlade.rotation.z = Math.PI / 4;
+      noseBlade.position.set(0, 0.05, 5.15);
+
+      this.chassis.add(mainChassis, upperDeck, cockpit, noseBlade);
     } else if (this.stageKey === 'ocean') {
       // Stage 5：太平洋超巨型雙艦島航空母艦 AEGIS TITAN CVN-09（巨幅斜角飛行甲板＋黃白跑道標線＋雙神盾雷達艦島）
       this.sidePartOffsetX = 3.9;
@@ -1212,18 +1261,32 @@ class StageBoss {
     }
 
     if (this.stageKey === 'maglev') {
-      // S4 磁浮砲車：分離懸浮式霓虹雙軌磁軌砲翼
+      // S4 磁浮砲車：分離懸浮式匿蹤雙軌電磁砲翼（帶 3 道發光超導加速環與側翼擾流板）
       const pod = new THREE.Mesh(
-        createExtrudedShape([[0, 2.1], [0.75, 0.8], [0.85, -1.6], [-0.85, -1.6], [-0.75, 0.8]], 0.75, 0.08),
+        createExtrudedShape([[0, 2.15], [0.85, 0.9], [0.98, -1.55], [0.45, -1.95], [-0.45, -1.95], [-0.98, -1.55], [-0.85, 0.9]], 0.72, 0.09),
         accentMat
       );
-      const railL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 3.4), darkMat);
-      railL.position.set(-0.34, 0.15, 1.35);
+      const fin = new THREE.Mesh(
+        createExtrudedShape([[0, 0.8], [side * 0.95, -0.4], [side * 0.75, -1.3], [0, -1.1]], 0.12, 0.025),
+        darkMat
+      );
+      fin.position.set(side * 0.75, 0.1, -0.2);
+      const railL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.5, 8), pistonMat);
+      railL.rotation.x = Math.PI / 2;
+      railL.position.set(-0.32, 0.12, 1.55);
       const railR = railL.clone();
-      railR.position.x = 0.34;
-      const plasmaCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 3.0), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
-      plasmaCore.position.set(0, 0.22, 1.35);
-      g.add(pod, railL, railR, plasmaCore);
+      railR.position.x = 0.32;
+      const plasmaCore = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
+      plasmaCore.rotation.x = Math.PI / 2;
+      plasmaCore.position.set(0, 0.12, 1.55);
+      // 3 道電磁加速線圈環套在砲管上
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff2ec4 });
+      for (const rz of [0.85, 1.75, 2.65]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 6, 14), ringMat);
+        ring.position.set(0, 0.12, rz);
+        g.add(ring);
+      }
+      g.add(pod, fin, railL, railR, plasmaCore);
       this.floatingParts.push({ group: g, baseY: 0.55, phase: side > 0 ? 0 : Math.PI });
       return g;
     }
