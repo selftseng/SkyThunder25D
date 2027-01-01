@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three';
-import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101i';
+import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101s';
 import { createPBRArmorMaps } from './sprites.js?v=20270101';
 import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBossModel, cloneBossModel } from './modelLoader.js?v=20270101j';
 
@@ -1159,61 +1159,124 @@ class StageBoss {
 
       this.chassis.add(lowerBody, upperCowl, furnaceCore);
     } else if (this.stageKey === 'glacier') {
-      // Stage 7：極地八足重裝冰原要塞 FROSTBITE CRAB（巨型八角甲殼＋8 支會動態擺動的機械蟹足＋冰晶巨螯）
-      this.sidePartOffsetX = 3.95;
-      this.sidePartOffsetZ = 1.3;
+      // Stage 7：超高寫實極地八足重裝冰原要塞 FROSTBITE CRAB（雙層流線穹頂甲殼＋液態氮雙儲槽＋8支多關節液壓機械蟹足）
+      this.sidePartOffsetX = 4.1;
+      this.sidePartOffsetZ = 1.35;
       coreBaseColor = 0xbae6fd;
       coreEmissiveColor = 0x0284c7;
       ringColor = 0x38bdf8;
-      const shell = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.75, 1.3, 8), armorMat);
-      const iceCrown = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      iceCrown.rotation.x = Math.PI / 2;
-      iceCrown.position.y = 0.68;
-      // 八足關節蟹腳（會隨橫移節奏擺動）
+
+      const cryoGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const iceWhiteMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.35, metalness: 0.55, envMapIntensity: 0.45 });
+
+      // 流線重裝穹頂蟹甲主殼（取代單調圓柱：斜切六邊複合裝甲底盤＋流線背甲穹頂＋背部雙液態氮冷凍儲槽）
+      const lowerCarapace = new THREE.Mesh(
+        createExtrudedShape([[-2.3, 2.35], [-3.45, 0.75], [-3.25, -1.65], [-1.95, -2.55], [1.95, -2.55], [3.25, -1.65], [3.45, 0.75], [2.3, 2.35]], 1.05, 0.16),
+        armorMat
+      );
+      const domeCarapace = new THREE.Mesh(new THREE.SphereGeometry(2.75, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), iceWhiteMat);
+      domeCarapace.scale.set(1.12, 0.52, 0.96);
+      domeCarapace.position.y = 0.48;
+
+      const cryoRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.11, 8, 24), cryoGlowMat);
+      cryoRing.rotation.x = Math.PI / 2;
+      cryoRing.position.y = 0.65;
+
+      // 背部雙液態氮冷凍壓力圓筒儲槽＋冷卻管線＋感測器陣列
+      for (const tx of [-1.45, 1.45]) {
+        const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.45, 6, 12), iceWhiteMat);
+        tank.rotation.x = Math.PI / 2;
+        tank.position.set(tx, 1.15, -1.65);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.06, 6, 14), cryoGlowMat);
+        band.position.set(tx, 1.15, -1.65);
+        this.chassis.add(tank, band);
+      }
+
+      // 8 支真實多關節液壓機械蟹足（肩球關節＋斜切大腿裝甲＋膝球關節＋金屬液壓桿＋銳利冰爪腳尖）
       for (const side of [-1, 1]) {
         for (let l = 0; l < 4; l++) {
           const legGroup = new THREE.Group();
-          legGroup.position.set(side * 3.1, -0.25, -1.7 + l * 1.15);
-          const upper = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.34, 0.42), accentMat);
-          upper.position.set(side * 0.85, 0.1, 0);
-          upper.rotation.z = side * 0.22;
-          const clawTip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35, 5), pistonMat);
-          clawTip.position.set(side * 1.85, -0.45, 0);
-          clawTip.rotation.z = side * -0.42;
-          legGroup.add(upper, clawTip);
+          legGroup.position.set(side * 2.95, -0.1, -1.65 + l * 1.12);
+          const hipJoint = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), darkMetal);
+          const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.65, 8), accentMat);
+          femur.rotation.z = side * -1.22;
+          femur.position.set(side * 0.8, 0.22, 0);
+          const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), pistonMat);
+          kneeJoint.position.set(side * 1.55, 0.44, 0);
+          const tibia = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.85, 6), darkMetal);
+          tibia.rotation.z = side * -0.45;
+          tibia.position.set(side * 2.15, -0.35, 0);
+          const cryoTip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.55, 6), cryoGlowMat);
+          cryoTip.rotation.z = side * -0.45;
+          cryoTip.position.set(side * 2.55, -1.18, 0);
+          legGroup.add(hipJoint, femur, kneeJoint, tibia, cryoTip);
           this.chassis.add(legGroup);
           this.crabLegs.push({ group: legGroup, side, idx: l });
         }
       }
-      this.chassis.add(shell, iceCrown);
+      this.chassis.add(lowerCarapace, domeCarapace, cryoRing);
     } else {
-      // Stage 8（最終關）：黑洞終極異星母體 ECLIPSE OMEGA（星際無畏艦＋雙層反向旋轉黑洞吸積盤＋奇點黑洞核）
-      this.sidePartOffsetX = 4.3;
-      this.sidePartOffsetZ = 0.35;
+      // Stage 8（最終關）：史詩級黑洞終極異星母體 ECLIPSE OMEGA（雙層彎月前掠無畏艦＋三層交錯反向旋轉黑洞吸積盤＋尾翼重力推進器）
+      this.sidePartOffsetX = 4.45;
+      this.sidePartOffsetZ = 0.45;
       coreBaseColor = 0xd946ef;
       coreEmissiveColor = 0x9333ea;
       ringColor = 0xf0abfc;
       this.chassis.position.y = 2.35;
+
+      const magentaGlowMat = new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.92 });
+      const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.88 });
+      const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 });
+
+      // 流線雙層彎月前掠異星無畏艦艦體（去除粗棍感）
       const dreadnoughtHull = new THREE.Mesh(
-        createExtrudedShape([[0, 4.2], [2.6, 1.7], [5.2, -0.8], [3.2, -3.5], [0, -2.5], [-3.2, -3.5], [-5.2, -0.8], [-2.6, 1.7]], 1.25, 0.14),
+        createExtrudedShape([[0, 4.45], [1.65, 2.55], [2.95, 1.45], [5.45, -0.65], [4.65, -2.45], [2.65, -3.55], [0, -2.35], [-2.65, -3.55], [-4.65, -2.45], [-5.45, -0.65], [-2.95, 1.45], [-1.65, 2.55]], 1.12, 0.16),
         armorMat
       );
-      const accretionRing = new THREE.Mesh(
-        new THREE.TorusGeometry(4.8, 0.18, 8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.9 })
+      const dorsalCrown = new THREE.Mesh(
+        createExtrudedShape([[0, 3.1], [1.55, 0.9], [2.45, -1.65], [0, -2.55], [-2.45, -1.65], [-1.55, 0.9]], 0.62, 0.1),
+        accentMat
       );
+      dorsalCrown.position.y = 0.68;
+
+      // 兩側弧形前掠護翼刀鋒＋尾翼 4 座重力推進器噴口
+      for (const side of [-1, 1]) {
+        const crescentBlade = new THREE.Mesh(
+          createExtrudedShape([[0, 2.45], [side * 2.25, 0.85], [side * 3.15, -1.85], [side * 1.95, -0.65], [0, 0.55]], 0.34, 0.06),
+          darkMetal
+        );
+        crescentBlade.position.set(side * 2.4, 0.35, 0.3);
+        const edgeGlow = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.07, 6, 18, Math.PI * 0.55), cyanGlowMat);
+        edgeGlow.rotation.x = Math.PI / 2;
+        edgeGlow.rotation.z = side > 0 ? -0.45 : Math.PI - 1.25;
+        edgeGlow.position.set(side * 2.1, 0.55, -0.3);
+        this.chassis.add(crescentBlade, edgeGlow);
+
+        for (const tx of [1.25, 2.45]) {
+          const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 1.15, 10), darkMetal);
+          eng.rotation.x = Math.PI / 2;
+          eng.position.set(side * tx, 0.15, -3.25);
+          const glow = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.3, 8), cyanGlowMat);
+          glow.rotation.x = -Math.PI / 2;
+          glow.position.set(side * tx, 0.15, -4.35);
+          this.chassis.add(eng, glow);
+        }
+      }
+
+      // 三層交錯反向旋轉黑洞吸積盤光環（洋紅外環＋青藍傾斜中環＋金白事件視界內環）
+      const accretionRing = new THREE.Mesh(new THREE.TorusGeometry(5.1, 0.15, 8, 40), magentaGlowMat);
       accretionRing.rotation.x = Math.PI / 2;
-      accretionRing.position.y = 0.35;
-      const innerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(3.4, 0.1, 8, 28),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85 })
-      );
-      innerRing.rotation.x = Math.PI / 2;
-      innerRing.position.y = 0.65;
-      this.bossSpinners.push(accretionRing, innerRing);
-      const wingBeam = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.14, 0.38), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-      wingBeam.position.set(0, 0.45, -0.6);
-      this.chassis.add(dreadnoughtHull, accretionRing, innerRing, wingBeam);
+      accretionRing.position.y = 0.32;
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.09, 8, 32), cyanGlowMat);
+      innerRing.rotation.x = Math.PI / 2.25;
+      innerRing.rotation.y = 0.25;
+      innerRing.position.y = 0.72;
+      const photonRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.07, 8, 28), amberGlowMat);
+      photonRing.rotation.x = Math.PI / 2;
+      photonRing.position.y = 0.92;
+      this.bossSpinners.push(accretionRing, innerRing, photonRing);
+
+      this.chassis.add(dreadnoughtHull, dorsalCrown, accretionRing, innerRing, photonRing);
     }
 
     // 主核心反應爐（防爆門＋依關卡差異化的核心幾何體＋雙層能量環）
@@ -1453,36 +1516,53 @@ class StageBoss {
     }
 
     if (this.stageKey === 'glacier') {
-      // S7 極地冰川巨蟹：重裝冷凍巨螯鉗砲（蟹鉗造型＋冰藍冷凍光芯）
-      const armBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.6), accentMat);
+      // S7 極地冰川巨蟹：球形液壓肩關節＋重裝弧形雙顎巨螯＋高壓液態氮冷凍砲管
+      const shoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), darkMat);
+      const forearm = new THREE.Mesh(
+        createExtrudedShape([[-0.52, 0.95], [-0.72, 0.1], [-0.58, -0.85], [0.58, -0.85], [0.72, 0.1], [0.52, 0.95]], 0.72, 0.1),
+        accentMat
+      );
+      forearm.position.set(0, 0, 0.55);
       const pincerOut = new THREE.Mesh(
-        createExtrudedShape([[0, 2.4], [0.65, 0.6], [0.45, -0.6], [-0.25, -0.6], [-0.1, 1.1]], 0.65, 0.08),
+        createExtrudedShape([[0, 2.75], [0.68, 1.15], [0.52, -0.3], [-0.15, -0.3], [-0.08, 1.25]], 0.58, 0.08),
         pistonMat
       );
-      pincerOut.position.set(side * 0.45, 0.05, 1.0);
+      pincerOut.position.set(side * 0.48, 0.05, 1.25);
       const pincerIn = new THREE.Mesh(
-        createExtrudedShape([[0, 1.9], [0.35, 0.3], [0.25, -0.5], [-0.35, -0.5], [-0.2, 0.9]], 0.58, 0.08),
+        createExtrudedShape([[0, 2.2], [0.28, 0.8], [0.22, -0.3], [-0.42, -0.3], [-0.22, 1.05]], 0.52, 0.08),
         pistonMat
       );
-      pincerIn.position.set(side * -0.42, 0.05, 0.95);
-      const cryoCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      cryoCore.position.set(0, 0.3, 1.35);
-      g.add(armBase, pincerOut, pincerIn, cryoCore);
+      pincerIn.position.set(side * -0.44, 0.05, 1.15);
+      const cryoNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.15, 10), darkMat);
+      cryoNozzle.rotation.x = Math.PI / 2;
+      cryoNozzle.position.set(0, 0.15, 1.45);
+      const cryoCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      cryoCore.position.set(0, 0.18, 2.05);
+      g.add(shoulderBall, forearm, pincerOut, pincerIn, cryoNozzle, cryoCore);
       return g;
     }
 
     if (this.stageKey === 'blackhole') {
-      // S8 黑洞終極母體：懸浮異星重力護盾結晶稜柱塔
+      // S8 黑洞終極母體：雙層反向旋轉異星重力護盾稜柱塔＋雙陀螺儀能量環＋金屬力場導爪
       const crystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(1.18, 0),
-        new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x9333ea, emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.6 })
+        new THREE.OctahedronGeometry(1.08, 0),
+        new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x9333ea, emissiveIntensity: 1.25, roughness: 0.12, metalness: 0.65 })
       );
-      crystal.scale.set(0.85, 1.45, 0.85);
-      const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.1, 8, 22), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-      orbitRing.rotation.x = Math.PI / 2.4;
-      this.bossSpinners.push(crystal, orbitRing);
-      g.add(crystal, orbitRing);
-      this.floatingParts.push({ group: g, baseY: 0.8, phase: side > 0 ? 0 : Math.PI });
+      crystal.scale.set(0.78, 1.52, 0.78);
+      const orbitRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.085, 8, 24), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      orbitRing1.rotation.x = Math.PI / 2.3;
+      const orbitRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.07, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      orbitRing2.rotation.y = Math.PI / 2.4;
+      for (let c = 0; c < 3; c++) {
+        const ang = (c * Math.PI * 2) / 3;
+        const pylon = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.65, 5), darkMat);
+        pylon.position.set(Math.cos(ang) * 1.15, 0, Math.sin(ang) * 1.15);
+        pylon.rotation.z = -Math.cos(ang) * 0.25;
+        g.add(pylon);
+      }
+      this.bossSpinners.push(crystal, orbitRing1, orbitRing2);
+      g.add(crystal, orbitRing1, orbitRing2);
+      this.floatingParts.push({ group: g, baseY: 0.85, phase: side > 0 ? 0 : Math.PI });
       return g;
     }
 

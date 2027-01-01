@@ -405,7 +405,7 @@ export const STAGES = [
     key: 'blackhole',
     shortName: 'S8 黑洞墳場',
     title: 'FINAL STAGE 8 — 黑洞邊緣・星際戰艦墳場',
-    groundTexture: 'assets/blackhole_ground.jpg?v=20270101i',
+    groundTexture: 'assets/blackhole_ground.jpg?v=20270101s',
     bossName: 'ECLIPSE OMEGA',
     bossSubtitle: '終極異星黑洞母體降臨 — 摧毀雙重力護盾生成器！',
     bossHpMult: 2.35,

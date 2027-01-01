@@ -4,11 +4,11 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101i';
+import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101s';
 import { AudioEngine } from './audio.js?v=20270101n';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101r';
+import { EnemyDirector } from './enemies.js?v=20270101s';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,
@@ -855,19 +855,17 @@ class TerrainManager {
           chunk.add(spire, sideSpire, dome, beacon, pier);
         }
       } else {
-        // 第 8 關：黑洞邊緣星際戰艦墳場（破損星艦龍骨肋條殘骸＋發光方尖碑＋能量水晶簇）
-        for (const [ax, az, isCyan] of [[-11.2, -10, true], [-10.5, 6, false], [11.2, -6, false], [10.6, 10, true]]) {
-          const hullWreck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 5.4), alienMat);
-          hullWreck.position.set(ax, 1.2, az);
-          hullWreck.rotation.set(0.18, 0.35, -0.22);
-          const rib = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 6, 12, Math.PI), steelMat);
-          rib.position.set(ax, 1.5, az + 0.8);
-          rib.rotation.y = 0.4;
-          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), isCyan ? neonCyanMat : neonMagentaMat);
-          crystal.position.set(ax, 2.7, az);
-          const smallCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), isCyan ? neonMagentaMat : neonCyanMat);
-          smallCrystal.position.set(ax + (ax < 0 ? 1.2 : -1.2), 1.4, az - 1.4);
-          chunk.add(hullWreck, rib, crystal, smallCrystal);
+        // 第 8 關：黑洞邊緣星際戰艦墳場（去積木化：斷裂圓筒推進艙段＋金屬龍骨肋條＋漂浮星艦殘片）
+        for (const [ax, az, isCyan] of [[-11.4, -10, true], [-10.6, 6, false], [11.4, -6, false], [10.6, 10, true]]) {
+          const hullTube = new THREE.Mesh(this._getGeo('bh_tube', () => new THREE.CylinderGeometry(1.05, 1.45, 4.8, 8)), alienMat);
+          hullTube.rotation.set(Math.PI / 2 + 0.15, 0.28, -0.22);
+          hullTube.position.set(ax, 1.15, az);
+          const rib = new THREE.Mesh(this._getGeo('bh_rib', () => new THREE.TorusGeometry(1.55, 0.14, 6, 14, Math.PI * 1.25)), steelMat);
+          rib.position.set(ax, 1.4, az + 0.65);
+          rib.rotation.y = 0.45;
+          const thrusterRing = new THREE.Mesh(this._getGeo('bh_ring', () => new THREE.TorusGeometry(0.95, 0.1, 6, 12)), isCyan ? neonCyanMat : neonMagentaMat);
+          thrusterRing.position.set(ax, 1.15, az - 2.1);
+          chunk.add(hullTube, rib, thrusterRing);
         }
       }
 
@@ -900,8 +898,8 @@ class TerrainManager {
       // 極地冰川壓成深邃冷冽冰藍，徹底解決白雪刺眼導致看不到子彈的問題
       this.groundMat.color.setHex(isNight ? 0x364f6e : 0x5c7c9e);
     } else {
-      // blackhole 保持高對比深邃星際暗紫
-      this.groundMat.color.setHex(isNight ? 0x3c3259 : 0x605482);
+      // blackhole 保持真實天文攝影級深空自然對比（不過度偏紫）
+      this.groundMat.color.setHex(isNight ? 0x9aa4c2 : 0xc8d2eb);
     }
 
     for (const bm of this.bldgMaterials) {
