@@ -159,6 +159,14 @@ function setGroupFlash(root, isFlashing) {
   });
 }
 
+// 全域共用敵軍共用基礎材質（徹底消除每隻敵機生成時重複建立材質造成的 GPU 卡頓）
+const SHARED_GUN_METAL = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.45, metalness: 0.72, envMapIntensity: 0.5 });
+const SHARED_TRACK_MAT = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.92, metalness: 0.18, envMapIntensity: 0.25 });
+const SHARED_DARK_ARMOR = new THREE.MeshStandardMaterial({ color: 0x2d3748, roughness: 0.75, metalness: 0.35, envMapIntensity: 0.4 });
+const SHARED_CONCRETE_MAT = new THREE.MeshStandardMaterial({ color: 0x3a414c, roughness: 0.92, metalness: 0.1, envMapIntensity: 0.3 });
+const SHARED_RING_GOLD = new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.6, metalness: 0.35, envMapIntensity: 0.45 });
+const SHARED_ERA_MAT = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.45, envMapIntensity: 0.45 });
+
 /* ================== 關卡專屬敵軍單位 ================== */
 
 class EnemyUnit {
@@ -208,8 +216,8 @@ class EnemyUnit {
     }
 
     const g = new THREE.Group();
-    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.65, envMapIntensity: 0.4 });
-    const trackMat = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.92, metalness: 0.15, envMapIntensity: 0.2 });
+    const gunMetal = SHARED_GUN_METAL;
+    const trackMat = SHARED_TRACK_MAT;
     const isSpace = this.stageKey === 'blackhole';
 
     if (this.type === 'scout') {
@@ -399,79 +407,101 @@ class EnemyUnit {
       this.radarDish.add(dish, stripe);
       g.add(body, nose, wing, this.radarDish);
     } else if (this.type === 'tank') {
-      // 高精細消光現代主戰坦克（M1A2 Abrams：消光裝甲防泛白 + 5對負重輪 + 斜角砲塔 + 抽煙裝置長砲管）
-      const mat = makePBRMat(`${this.stageKey}_ground`, 0.82, 0.22);
-      const darkArmor = new THREE.MeshStandardMaterial({ color: 0x262d26, roughness: 0.85, metalness: 0.25 });
+      // 超高精細寫實現代主力戰車（M1A2 / 豹2A7 規格，全幾何共用快取零卡頓＋ERA反應裝甲＋360°瞄準砲塔）
+      const mat = makePBRMat(`${this.stageKey}_ground`, 0.72, 0.32);
+      const darkArmor = SHARED_DARK_ARMOR;
 
-      // 低矮楔形主車體 + 側裙板 + 車尾散熱格柵
+      // 低矮楔形主車體 + 側裙板 + 車尾散熱格柵 + 前置 ERA 反應裝甲
       const hull = new THREE.Mesh(
-        createExtrudedShape([[-0.76, 1.15], [-0.82, -1.15], [0.82, -1.15], [0.76, 1.15]], 0.44, 0.05),
+        getCachedGeo('tank_hull', () => createExtrudedShape([[-0.82, 1.28], [-0.95, 0.92], [-0.95, -1.24], [0.95, -1.24], [0.95, 0.92], [0.82, 1.28]], 0.48, 0.05)),
         mat
       );
-      hull.castShadow = true;
-      hull.receiveShadow = true;
-      const rearGrille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.55), darkArmor);
-      rearGrille.position.set(0, 0.26, -0.72);
+      const rearGrille = new THREE.Mesh(getCachedGeo('tank_grille', () => new THREE.BoxGeometry(1.24, 0.09, 0.62)), darkArmor);
+      rearGrille.position.set(0, 0.28, -0.82);
 
-      // 左右厚實履帶 + 側裝甲裙板 + 5 對立體負重輪
-      const trackL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 2.42), trackMat);
-      trackL.position.set(-0.88, -0.06, 0);
-      const trackR = trackL.clone();
-      trackR.position.x = 0.88;
+      const frontEra = new THREE.Mesh(getCachedGeo('tank_era', () => new THREE.BoxGeometry(1.42, 0.14, 0.36)), SHARED_ERA_MAT);
+      frontEra.position.set(0, 0.22, 1.02);
+      frontEra.rotation.x = 0.38;
 
-      const skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 2.3), mat);
-      skirtL.position.set(-1.05, 0.05, 0);
-      const skirtR = skirtL.clone();
-      skirtR.position.x = 1.05;
+      const trackGeo = getCachedGeo('tank_track', () => new THREE.BoxGeometry(0.4, 0.46, 2.52));
+      const trackL = new THREE.Mesh(trackGeo, trackMat);
+      trackL.position.set(-0.92, -0.02, 0);
+      const trackR = new THREE.Mesh(trackGeo, trackMat);
+      trackR.position.set(0.92, -0.02, 0);
 
-      const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8);
-      wheelGeo.rotateZ(Math.PI / 2);
+      const skirtGeo = getCachedGeo('tank_skirt', () => new THREE.BoxGeometry(0.1, 0.28, 2.42));
+      const skirtL = new THREE.Mesh(skirtGeo, mat);
+      skirtL.position.set(-1.12, 0.06, 0);
+      const skirtR = new THREE.Mesh(skirtGeo, mat);
+      skirtR.position.set(1.12, 0.06, 0);
+
+      const wheelGeo = getCachedGeo('tank_wheel', () => {
+        const wg = new THREE.CylinderGeometry(0.17, 0.17, 0.14, 8);
+        wg.rotateZ(Math.PI / 2);
+        return wg;
+      });
       for (let w = -2; w <= 2; w++) {
         const wl = new THREE.Mesh(wheelGeo, darkArmor);
-        wl.position.set(-0.98, -0.14, w * 0.46);
-        const wr = wl.clone();
-        wr.position.x = 0.98;
+        wl.position.set(-1.02, -0.15, w * 0.48);
+        const wr = new THREE.Mesh(wheelGeo, darkArmor);
+        wr.position.set(1.02, -0.15, w * 0.48);
         g.add(wl, wr);
       }
 
-      // 360° 旋轉斜角複合裝甲砲塔 + 尾艙彈藥架 + 車長周視儀 + 抽煙器長身管滑膛砲
+      // 360° 旋轉斜角複合裝甲砲塔 + 尾艙彈藥架 + 車長周視儀 + 副機槍 + 抽煙器長身管滑膛砲
       this.turretHead = new THREE.Group();
-      this.turretHead.position.y = 0.42;
+      this.turretHead.position.y = 0.46;
       const turretBody = new THREE.Mesh(
-        createExtrudedShape([[-0.44, 0.72], [-0.64, -0.05], [-0.54, -0.82], [0.54, -0.82], [0.64, -0.05], [0.44, 0.72]], 0.36, 0.045),
+        getCachedGeo('tank_turret', () => createExtrudedShape([[-0.48, 0.78], [-0.7, -0.05], [-0.58, -0.88], [0.58, -0.88], [0.7, -0.05], [0.48, 0.78]], 0.38, 0.045)),
         mat
       );
-      turretBody.castShadow = true;
-      const hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 10), darkArmor);
-      hatch.position.set(-0.22, 0.24, -0.15);
-      const optic = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.22), makeGlassMat(0x0c2438, 0x38bdf8));
-      optic.position.set(0.24, 0.26, 0.18);
+      const bustleRack = new THREE.Mesh(getCachedGeo('tank_bustle', () => new THREE.BoxGeometry(0.95, 0.22, 0.32)), darkArmor);
+      bustleRack.position.set(0, 0.18, -0.94);
+      const hatch = new THREE.Mesh(getCachedGeo('tank_hatch', () => new THREE.CylinderGeometry(0.21, 0.23, 0.11, 10)), darkArmor);
+      hatch.position.set(-0.24, 0.25, -0.15);
+      const optic = new THREE.Mesh(getCachedGeo('tank_optic', () => new THREE.BoxGeometry(0.22, 0.18, 0.24)), makeGlassMat(0x0c2438, 0x38bdf8));
+      optic.position.set(0.26, 0.27, 0.18);
+      const mg = new THREE.Mesh(getCachedGeo('tank_mg', () => {
+        const m = new THREE.CylinderGeometry(0.028, 0.032, 0.75, 6);
+        m.rotateX(Math.PI / 2);
+        return m;
+      }), gunMetal);
+      mg.position.set(-0.26, 0.34, 0.35);
 
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.088, 1.95, 8), gunMetal);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 0.06, 1.25);
-      // 砲管中段抽煙裝置（Bore Evacuator）+ 砲口制退器
-      const evacuator = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 8), darkArmor);
-      evacuator.rotation.x = Math.PI / 2;
-      evacuator.position.set(0, 0.06, 1.15);
-      const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.2, 8), gunMetal);
-      muzzle.rotation.x = Math.PI / 2;
-      muzzle.position.set(0, 0.06, 2.2);
+      const barrel = new THREE.Mesh(getCachedGeo('tank_barrel', () => {
+        const b = new THREE.CylinderGeometry(0.072, 0.095, 2.08, 8);
+        b.rotateX(Math.PI / 2);
+        return b;
+      }), gunMetal);
+      barrel.position.set(0, 0.07, 1.32);
+      const evacuator = new THREE.Mesh(getCachedGeo('tank_evac', () => {
+        const e = new THREE.CylinderGeometry(0.118, 0.118, 0.38, 8);
+        e.rotateX(Math.PI / 2);
+        return e;
+      }), darkArmor);
+      evacuator.position.set(0, 0.07, 1.2);
+      const muzzle = new THREE.Mesh(getCachedGeo('tank_muzzle', () => {
+        const mz = new THREE.CylinderGeometry(0.11, 0.11, 0.22, 8);
+        mz.rotateX(Math.PI / 2);
+        return mz;
+      }), gunMetal);
+      muzzle.position.set(0, 0.07, 2.34);
 
-      this.turretHead.add(turretBody, hatch, optic, barrel, evacuator, muzzle);
-      g.add(hull, rearGrille, trackL, trackR, skirtL, skirtR, this.turretHead);
+      this.turretHead.add(turretBody, bustleRack, hatch, optic, mg, barrel, evacuator, muzzle);
+      g.add(hull, rearGrille, frontEra, trackL, trackR, skirtL, skirtR, this.turretHead);
+      g.scale.setScalar(1.16);
     } else if (this.type === 'turret') {
       // 高精細消光強化防空碉堡砲台（牢牢釘死地面絕不滑動 + 旋轉雷達天線 + 雙聯裝散熱套筒高射砲）
       const mat = makePBRMat(`${this.stageKey}_ground`, 0.8, 0.28);
-      const concreteMat = new THREE.MeshStandardMaterial({ color: 0x3a414c, roughness: 0.92, metalness: 0.1 });
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.42, 0.52, 8), concreteMat);
-      base.castShadow = true;
-      base.receiveShadow = true;
+      const base = new THREE.Mesh(getCachedGeo('turret_base', () => new THREE.CylinderGeometry(1.12, 1.42, 0.52, 8)), SHARED_CONCRETE_MAT);
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.06, 0.08, 6, 16),
-        new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.65, metalness: 0.3 })
+        getCachedGeo('turret_ring', () => {
+          const r = new THREE.TorusGeometry(1.06, 0.08, 6, 16);
+          r.rotateX(Math.PI / 2);
+          return r;
+        }),
+        SHARED_RING_GOLD
       );
-      ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.28;
 
       this.turretHead = new THREE.Group();
