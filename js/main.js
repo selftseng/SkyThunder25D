@@ -8,7 +8,7 @@ import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES
 import { AudioEngine } from './audio.js?v=20270101';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
-import { EnemyDirector } from './enemies.js?v=20270101e';
+import { EnemyDirector } from './enemies.js?v=20270101f';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,
@@ -446,56 +446,72 @@ class TerrainManager {
       metalness: 0.04,
     });
 
-    // 快取全關卡共用的寫實 3D 建築材質，避免換關時重複編譯 WebGL PBR Shader 造成頓卡
-    const facadeA = createBuildingFacadeMaps('#3a4a5e');
-    const facadeB = createBuildingFacadeMaps('#475569');
-    const cyberFacade = createBuildingFacadeMaps('#1b2440');
+    // 改採按需延遲快取材質（_getMat），開頁只建立當前關卡所需材質，不一次性畫完全部 8 關 Canvas 貼圖
+    this.matCache = new Map();
+    const self = this;
     this.sharedMats = {
-      roofConcrete: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.1 }),
-      helipad: new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.8 }),
-      acUnit: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.4 }),
-      neonCyan: new THREE.MeshBasicMaterial({ color: 0x22f3ff }),
-      neonMagenta: new THREE.MeshBasicMaterial({ color: 0xff2ec4 }),
-      lamp: new THREE.MeshBasicMaterial({ color: 0xfff3b0 }),
-      tree: new THREE.MeshStandardMaterial({ color: 0x245932, roughness: 0.88 }),
-      trunk: new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }),
-      bldgA: new THREE.MeshStandardMaterial({
-        map: facadeA.map, emissive: 0xffffff, emissiveMap: facadeA.emissiveMap, emissiveIntensity: 0.45,
-        roughnessMap: facadeA.roughnessMap, roughness: 0.55, metalness: 0.55,
-      }),
-      bldgB: new THREE.MeshStandardMaterial({
-        map: facadeB.map, emissive: 0xffffff, emissiveMap: facadeB.emissiveMap, emissiveIntensity: 0.4,
-        roughnessMap: facadeB.roughnessMap, roughness: 0.5, metalness: 0.6,
-      }),
-      cyberBldg: new THREE.MeshStandardMaterial({
-        map: cyberFacade.map, emissive: 0xffffff, emissiveMap: cyberFacade.emissiveMap, emissiveIntensity: 1.0,
-        roughness: 0.48, metalness: 0.5,
-      }),
-      sand: new THREE.MeshStandardMaterial({ color: 0x8a6d43, roughness: 0.92, metalness: 0.05 }),
-      bunker: new THREE.MeshStandardMaterial({ map: createArmorTexture('#6f604b', '#473c2c', true), roughness: 0.88, metalness: 0.18 }),
-      silo: new THREE.MeshStandardMaterial({ map: createArmorTexture('#74808c', '#b91c1c', false), roughness: 0.56, metalness: 0.45 }),
-      naval: new THREE.MeshStandardMaterial({ map: createArmorTexture('#3b4a5e', '#38bdf8', true), roughness: 0.52, metalness: 0.55 }),
-      alien: new THREE.MeshStandardMaterial({ map: createArmorTexture('#1e1636', '#c026d3', false), roughness: 0.4, metalness: 0.65 }),
-      steel: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.7 }),
-      hazardRed: new THREE.MeshBasicMaterial({ color: 0xff2a44 }),
-      deckLine: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
-      basalt: new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.92, metalness: 0.1 }),
-      lava: new THREE.MeshBasicMaterial({ color: 0xff5a1f }),
-      ice: new THREE.MeshStandardMaterial({ color: 0x7cb3d8, roughness: 0.34, metalness: 0.25 }),
+      get roofConcrete() { return self._getMat('roofConcrete', () => new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.1 })); },
+      get helipad() { return self._getMat('helipad', () => new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.8 })); },
+      get acUnit() { return self._getMat('acUnit', () => new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.4 })); },
+      get neonCyan() { return self._getMat('neonCyan', () => new THREE.MeshBasicMaterial({ color: 0x22f3ff })); },
+      get neonMagenta() { return self._getMat('neonMagenta', () => new THREE.MeshBasicMaterial({ color: 0xff2ec4 })); },
+      get lamp() { return self._getMat('lamp', () => new THREE.MeshBasicMaterial({ color: 0xfff3b0 })); },
+      get tree() { return self._getMat('tree', () => new THREE.MeshStandardMaterial({ color: 0x245932, roughness: 0.88 })); },
+      get trunk() { return self._getMat('trunk', () => new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 })); },
+      get bldgA() {
+        return self._getMat('bldgA', () => {
+          const f = createBuildingFacadeMaps('#3a4a5e');
+          return new THREE.MeshStandardMaterial({
+            map: f.map, emissive: 0xffffff, emissiveMap: f.emissiveMap, emissiveIntensity: 0.45,
+            roughnessMap: f.roughnessMap, roughness: 0.55, metalness: 0.55,
+          });
+        });
+      },
+      get bldgB() {
+        return self._getMat('bldgB', () => {
+          const f = createBuildingFacadeMaps('#475569');
+          return new THREE.MeshStandardMaterial({
+            map: f.map, emissive: 0xffffff, emissiveMap: f.emissiveMap, emissiveIntensity: 0.4,
+            roughnessMap: f.roughnessMap, roughness: 0.5, metalness: 0.6,
+          });
+        });
+      },
+      get cyberBldg() {
+        return self._getMat('cyberBldg', () => {
+          const f = createBuildingFacadeMaps('#1b2440');
+          return new THREE.MeshStandardMaterial({
+            map: f.map, emissive: 0xffffff, emissiveMap: f.emissiveMap, emissiveIntensity: 1.0,
+            roughness: 0.48, metalness: 0.5,
+          });
+        });
+      },
+      get sand() { return self._getMat('sand', () => new THREE.MeshStandardMaterial({ color: 0x8a6d43, roughness: 0.92, metalness: 0.05 })); },
+      get bunker() { return self._getMat('bunker', () => new THREE.MeshStandardMaterial({ map: createArmorTexture('#6f604b', '#473c2c', true), roughness: 0.88, metalness: 0.18 })); },
+      get silo() { return self._getMat('silo', () => new THREE.MeshStandardMaterial({ map: createArmorTexture('#74808c', '#b91c1c', false), roughness: 0.56, metalness: 0.45 })); },
+      get naval() { return self._getMat('naval', () => new THREE.MeshStandardMaterial({ map: createArmorTexture('#3b4a5e', '#38bdf8', true), roughness: 0.52, metalness: 0.55 })); },
+      get alien() { return self._getMat('alien', () => new THREE.MeshStandardMaterial({ map: createArmorTexture('#1e1636', '#c026d3', false), roughness: 0.4, metalness: 0.65 })); },
+      get steel() { return self._getMat('steel', () => new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.7 })); },
+      get hazardRed() { return self._getMat('hazardRed', () => new THREE.MeshBasicMaterial({ color: 0xff2a44 })); },
+      get deckLine() { return self._getMat('deckLine', () => new THREE.MeshBasicMaterial({ color: 0xfacc15 })); },
+      get basalt() { return self._getMat('basalt', () => new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.92, metalness: 0.1 })); },
+      get lava() { return self._getMat('lava', () => new THREE.MeshBasicMaterial({ color: 0xff5a1f })); },
+      get ice() { return self._getMat('ice', () => new THREE.MeshStandardMaterial({ color: 0x7cb3d8, roughness: 0.34, metalness: 0.25 })); },
     };
 
     this._buildStageChunks('city');
     this.setStage('city', 'day');
-    // 背景靜默預載全部 8 關卡地板貼圖，進場或換關時 0 延遲立即顯示
-    this._preloadAllStageTextures();
   }
 
-  _preloadAllStageTextures() {
-    STAGES.forEach((stage, idx) => {
-      window.setTimeout(() => {
-        this._getStageTexture(stage.key);
-      }, 150 + idx * 140);
-    });
+  _getMat(key, builder) {
+    if (!this.matCache.has(key)) this.matCache.set(key, builder());
+    return this.matCache.get(key);
+  }
+
+  /**
+   * 僅預載下一關貼圖（不佔用首頁載入頻寬，同時確保過關自動跳下一關 0 延遲）
+   */
+  preloadStageByKey(stageKey) {
+    if (stageKey) this._getStageTexture(stageKey);
   }
 
   _getStageTexture(stageKey) {
@@ -1363,6 +1379,11 @@ class SkyThunderGame {
     const stageCfg = STAGES[this.currentStageIdx] || STAGES[0];
     const diffCfg = DIFFICULTY_CFG[this.difficultyId] || DIFFICULTY_CFG.normal;
     this.terrain.setStage(stageCfg.key, this.cityTheme);
+    // 開始遊玩當下才在背景靜默預載「下一關」1 張貼圖，絕不與開局搶頻寬
+    const nextStageCfg = STAGES[this.currentStageIdx + 1];
+    if (nextStageCfg) {
+      window.setTimeout(() => this.terrain.preloadStageByKey(nextStageCfg.key), 1500);
+    }
     this.director.reset(stageCfg, diffCfg);
 
     if (!keepProgress) {

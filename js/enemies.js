@@ -13,50 +13,60 @@ import { preloadEnemyModels, hasCustomEnemyModel, cloneEnemyModel, hasCustomBoss
 
 let nextTargetId = 1;
 
-/* ================== 8 大關卡專屬 PBR 軍武材質庫 ================== */
+/* ================== 8 大關卡專屬 PBR 軍武材質庫（按需延遲生成，消除開頁卡頓） ================== */
 
-const pbrSets = {
-  city_scout: createPBRArmorMaps('#8c2d38', '#e63946', false),
-  city_heavy: createPBRArmorMaps('#334155', '#dc2626', true),
-  city_ground: createPBRArmorMaps('#4d5d42', '#2c3626', false),
+const PBR_SPECS = {
+  city_scout: ['#8c2d38', '#e63946', false],
+  city_heavy: ['#334155', '#dc2626', true],
+  city_ground: ['#4d5d42', '#2c3626', false],
 
-  skyfort_scout: createPBRArmorMaps('#475569', '#38bdf8', false),
-  skyfort_heavy: createPBRArmorMaps('#334155', '#0ea5e9', true),
-  skyfort_ground: createPBRArmorMaps('#475569', '#94a3b8', true),
+  skyfort_scout: ['#475569', '#38bdf8', false],
+  skyfort_heavy: ['#334155', '#0ea5e9', true],
+  skyfort_ground: ['#475569', '#94a3b8', true],
 
-  desert_scout: createPBRArmorMaps('#a67c52', '#d97706', false),
-  desert_heavy: createPBRArmorMaps('#8c6d46', '#b45309', true),
-  desert_ground: createPBRArmorMaps('#9c8259', '#5c4b32', false),
+  desert_scout: ['#a67c52', '#d97706', false],
+  desert_heavy: ['#8c6d46', '#b45309', true],
+  desert_ground: ['#9c8259', '#5c4b32', false],
 
-  maglev_scout: createPBRArmorMaps('#27272a', '#22f3ff', false),
-  maglev_heavy: createPBRArmorMaps('#1e1b4b', '#ff2ec4', true),
-  maglev_ground: createPBRArmorMaps('#312e81', '#22f3ff', true),
+  maglev_scout: ['#27272a', '#22f3ff', false],
+  maglev_heavy: ['#1e1b4b', '#ff2ec4', true],
+  maglev_ground: ['#312e81', '#22f3ff', true],
 
-  ocean_scout: createPBRArmorMaps('#3b526b', '#38bdf8', false),
-  ocean_heavy: createPBRArmorMaps('#2c3e52', '#f59e0b', true),
-  ocean_ground: createPBRArmorMaps('#334155', '#94a3b8', true),
+  ocean_scout: ['#3b526b', '#38bdf8', false],
+  ocean_heavy: ['#2c3e52', '#f59e0b', true],
+  ocean_ground: ['#334155', '#94a3b8', true],
 
-  volcano_scout: createPBRArmorMaps('#451a03', '#f97316', false),
-  volcano_heavy: createPBRArmorMaps('#292524', '#ea580c', true),
-  volcano_ground: createPBRArmorMaps('#44403c', '#f59e0b', true),
+  volcano_scout: ['#451a03', '#f97316', false],
+  volcano_heavy: ['#292524', '#ea580c', true],
+  volcano_ground: ['#44403c', '#f59e0b', true],
 
-  glacier_scout: createPBRArmorMaps('#94a3b8', '#38bdf8', false),
-  glacier_heavy: createPBRArmorMaps('#64748b', '#0ea5e9', true),
-  glacier_ground: createPBRArmorMaps('#cbd5e1', '#0284c7', false),
+  glacier_scout: ['#94a3b8', '#38bdf8', false],
+  glacier_heavy: ['#64748b', '#0ea5e9', true],
+  glacier_ground: ['#cbd5e1', '#0284c7', false],
 
-  blackhole_scout: createPBRArmorMaps('#2a1b4e', '#22d3ee', false),
-  blackhole_heavy: createPBRArmorMaps('#1e1538', '#c026d3', true),
-  blackhole_ground: createPBRArmorMaps('#312e81', '#a855f7', true),
+  blackhole_scout: ['#2a1b4e', '#22d3ee', false],
+  blackhole_heavy: ['#1e1538', '#c026d3', true],
+  blackhole_ground: ['#312e81', '#a855f7', true],
 
-  carrier: createPBRArmorMaps('#3f6212', '#facc15', true),
-  bossRed: createPBRArmorMaps('#881d25', '#f59e0b', true),
+  carrier: ['#3f6212', '#facc15', true],
+  bossRed: ['#881d25', '#f59e0b', true],
 };
+
+const pbrSets = {};
+function getPBRSet(key) {
+  const k = PBR_SPECS[key] ? key : 'city_heavy';
+  if (!pbrSets[k]) {
+    const [base, accent, stripe] = PBR_SPECS[k];
+    pbrSets[k] = createPBRArmorMaps(base, accent, stripe);
+  }
+  return pbrSets[k];
+}
 
 const PBR_MAT_CACHE = new Map();
 function makePBRMat(key, roughness = 0.62, metalness = 0.32) {
   const cacheKey = `${key}_${roughness}_${metalness}`;
   if (PBR_MAT_CACHE.has(cacheKey)) return PBR_MAT_CACHE.get(cacheKey);
-  const m = pbrSets[key] || pbrSets.city_heavy;
+  const m = getPBRSet(key);
   const mat = new THREE.MeshStandardMaterial({
     map: m.map,
     bumpMap: m.bumpMap,
