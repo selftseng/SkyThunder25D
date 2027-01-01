@@ -15,6 +15,7 @@ export class AudioEngine {
     this.delayFeedback = null;
 
     this.muted = false;
+    this.paused = false;
     this.unlocked = false;
 
     this.bgmMode = 'none'; // 'none' | 'stage' | 'boss'
@@ -35,7 +36,7 @@ export class AudioEngine {
 
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (!this.paused && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
       this.unlocked = true;
@@ -109,6 +110,25 @@ export class AudioEngine {
     }
     if (this.externalAudioEl) {
       this.externalAudioEl.muted = muted;
+    }
+  }
+
+  /**
+   * 遊戲暫停／恢復時立即靜音暫停或恢復所有音效與 BGM
+   */
+  setSuspended(suspended) {
+    this.paused = Boolean(suspended);
+    if (this.externalAudioEl) {
+      if (this.paused) this.externalAudioEl.pause();
+      else if (this.bgmMode !== 'none' && !this.muted) this.externalAudioEl.play().catch(() => {});
+    }
+    if (!this.ctx) return;
+    if (this.paused) {
+      if (this.masterGain) this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+      if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    } else {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.78, this.ctx.currentTime, 0.02);
     }
   }
 

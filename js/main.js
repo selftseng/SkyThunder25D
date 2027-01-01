@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101i';
-import { AudioEngine } from './audio.js?v=20270101';
+import { AudioEngine } from './audio.js?v=20270101n';
 import { WeaponSystem } from './weapons.js?v=20270101';
 import { PlayerFighter } from './player.js?v=20270101';
 import { EnemyDirector } from './enemies.js?v=20270101m';
@@ -1406,6 +1406,7 @@ class SkyThunderGame {
       window.clearTimeout(this.autoNextTimer);
       this.autoNextTimer = null;
     }
+    this.audio.setSuspended(false);
     this.audio.init();
     this.weapons.reset();
     this.fx.reset();
@@ -1505,12 +1506,14 @@ class SkyThunderGame {
   pauseGame() {
     this.state = 'paused';
     this.pointerActive = false;
+    this.audio.setSuspended(true);
     this.ui.pause.classList.remove('hidden');
   }
 
   resumeGame() {
     this.state = 'playing';
     this.ui.pause.classList.add('hidden');
+    this.audio.setSuspended(false);
     this.lastTime = performance.now();
   }
 
@@ -1520,6 +1523,7 @@ class SkyThunderGame {
       this.autoNextTimer = null;
     }
     this.state = 'menu';
+    this.audio.setSuspended(false);
     this.audio.stopBGM();
     this.ui.hud.classList.add('hidden');
     this.ui.pause.classList.add('hidden');

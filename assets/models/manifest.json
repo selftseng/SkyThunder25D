@@ -22,7 +22,7 @@
   },
   "bosses": {
     "city":      { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
-    "skyfort":   { "file": "boss_skyfort.glb", "scale": 1.15, "rotY": 180, "rotX": 0, "offsetY": 0.2, "lazy": true },
+    "skyfort":   { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
     "desert":    { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
     "maglev":    { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
     "ocean":     { "file": "",                 "scale": 1.0,  "rotY": 0,   "rotX": 0, "offsetY": 0 },
