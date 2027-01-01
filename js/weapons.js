@@ -4,14 +4,14 @@
  */
 
 import * as THREE from 'three';
-import { WORLD, WEAPON_TYPES, SUB_TYPES, WEAPON_CFG, PICKUP_CFG, PLAYER_CFG } from './config.js';
+import { WORLD, WEAPON_TYPES, SUB_TYPES, WEAPON_CFG, PICKUP_CFG, PLAYER_CFG } from './config.js?v=20270101';
 import {
   createPickupSpriteTexture,
   createTracerTexture,
   createLaserBeamTexture,
   createEnemyOrbTexture,
   createMuzzleFlashTexture,
-} from './sprites.js';
+} from './sprites.js?v=20270101';
 
 const PLASMA_SEGMENTS = 22;
 
@@ -308,28 +308,39 @@ export class WeaponSystem {
       });
     }
 
-    // 敵彈物件池（260 顆：高質感發光等離子能量球精靈，外霓虹暈＋內白熱核，擦彈極清晰！）
+    // 敵彈物件池（260 顆：深色高對比外暈＋高飽和能量環＋熾白核心，在任何戰場背景都一眼清晰）
     for (let i = 0; i < 260; i++) {
+      // 底層深色對比背襯（防止敵彈在亮色地形上融化消失）
+      const rimMat = new THREE.SpriteMaterial({
+        map: this.enemyOrbTex,
+        color: 0x1a0414,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      });
+      const outer = new THREE.Sprite(rimMat);
+
       const mat = new THREE.SpriteMaterial({
         map: this.enemyOrbTex,
         color: 0xff3b7f,
         transparent: true,
-        opacity: 0.96,
-        blending: THREE.AdditiveBlending,
+        opacity: 1.0,
         depthWrite: false,
       });
-      const outer = new THREE.Sprite(mat);
+      const glow = new THREE.Sprite(mat);
+      glow.scale.set(0.86, 0.86, 1);
+
       const core = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: this.enemyOrbTex,
           color: 0xffffff,
           transparent: true,
-          opacity: 0.95,
+          opacity: 1.0,
           depthWrite: false,
         })
       );
-      core.scale.set(0.48, 0.48, 1);
-      outer.add(core);
+      core.scale.set(0.46, 0.46, 1);
+      outer.add(glow, core);
       outer.visible = false;
       this.scene.add(outer);
 

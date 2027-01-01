@@ -7,8 +7,8 @@
  */
 
 import * as THREE from 'three';
-import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js';
-import { createPBRArmorMaps } from './sprites.js';
+import { WORLD, ENEMY_CFG, STAGES, DIFFICULTY_CFG } from './config.js?v=20270101';
+import { createPBRArmorMaps } from './sprites.js?v=20270101';
 
 let nextTargetId = 1;
 
@@ -31,9 +31,9 @@ const pbrSets = {
   maglev_heavy: createPBRArmorMaps('#1e1b4b', '#ff2ec4', true),
   maglev_ground: createPBRArmorMaps('#312e81', '#22f3ff', true),
 
-  jungle_scout: createPBRArmorMaps('#2d4c2b', '#84cc16', false),
-  jungle_heavy: createPBRArmorMaps('#1f3a20', '#65a30d', true),
-  jungle_ground: createPBRArmorMaps('#365314', '#4d7c0f', false),
+  ocean_scout: createPBRArmorMaps('#3b526b', '#38bdf8', false),
+  ocean_heavy: createPBRArmorMaps('#2c3e52', '#f59e0b', true),
+  ocean_ground: createPBRArmorMaps('#334155', '#94a3b8', true),
 
   volcano_scout: createPBRArmorMaps('#451a03', '#f97316', false),
   volcano_heavy: createPBRArmorMaps('#292524', '#ea580c', true),
@@ -666,9 +666,11 @@ class StageBoss {
 
     const hpMult = stageCfg.bossHpMult * diffCfg.enemyHpMult;
     const scoreMult = diffCfg.scoreMult;
+    const lx = this.sidePartOffsetX ?? 3.4;
+    const lz = this.sidePartOffsetZ ?? 0.5;
     this.parts = {
-      left: this._makePart('leftTurret', -3.4, 0.5, Math.round(ENEMY_CFG.BOSS.leftTurretHp * hpMult), ENEMY_CFG.BOSS.turretRadius, Math.round(ENEMY_CFG.BOSS.turretScore * scoreMult), this.leftTurretGroup),
-      right: this._makePart('rightTurret', 3.4, 0.5, Math.round(ENEMY_CFG.BOSS.rightTurretHp * hpMult), ENEMY_CFG.BOSS.turretRadius, Math.round(ENEMY_CFG.BOSS.turretScore * scoreMult), this.rightTurretGroup),
+      left: this._makePart('leftTurret', -lx, lz, Math.round(ENEMY_CFG.BOSS.leftTurretHp * hpMult), ENEMY_CFG.BOSS.turretRadius, Math.round(ENEMY_CFG.BOSS.turretScore * scoreMult), this.leftTurretGroup),
+      right: this._makePart('rightTurret', lx, lz, Math.round(ENEMY_CFG.BOSS.rightTurretHp * hpMult), ENEMY_CFG.BOSS.turretRadius, Math.round(ENEMY_CFG.BOSS.turretScore * scoreMult), this.rightTurretGroup),
       core: this._makePart('core', 0, 0, Math.round(ENEMY_CFG.BOSS.coreHp * hpMult), ENEMY_CFG.BOSS.coreRadius, Math.round(ENEMY_CFG.BOSS.coreScore * scoreMult), this.coreGroup),
     };
   }
@@ -725,13 +727,13 @@ class StageBoss {
     const pistonMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.95 });
     const armorMat = makePBRMat(`${this.stageKey}_heavy`, 0.4, 0.68);
     const accentMat =
-      this.stageKey === 'blackhole' ? makePBRMat('blackhole_ground', 0.3, 0.75) :
-      this.stageKey === 'desert' ? makePBRMat('desert_scout', 0.45, 0.58) :
-      this.stageKey === 'skyfort' ? makePBRMat('skyfort_scout', 0.38, 0.68) :
-      this.stageKey === 'maglev' ? makePBRMat('maglev_ground', 0.32, 0.78) :
-      this.stageKey === 'jungle' ? makePBRMat('jungle_scout', 0.5, 0.48) :
-      this.stageKey === 'volcano' ? makePBRMat('volcano_scout', 0.45, 0.62) :
-      this.stageKey === 'glacier' ? makePBRMat('glacier_ground', 0.28, 0.72) :
+      this.stageKey === 'blackhole' ? makePBRMat('blackhole_ground', 0.28, 0.78) :
+      this.stageKey === 'desert' ? makePBRMat('desert_scout', 0.48, 0.52) :
+      this.stageKey === 'skyfort' ? makePBRMat('skyfort_scout', 0.35, 0.72) :
+      this.stageKey === 'maglev' ? makePBRMat('maglev_ground', 0.3, 0.8) :
+      this.stageKey === 'ocean' ? makePBRMat('ocean_scout', 0.44, 0.58) :
+      this.stageKey === 'volcano' ? makePBRMat('volcano_scout', 0.42, 0.65) :
+      this.stageKey === 'glacier' ? makePBRMat('glacier_ground', 0.24, 0.74) :
       makePBRMat('bossRed', 0.38, 0.62);
 
     this.chassis = new THREE.Group();
@@ -740,19 +742,29 @@ class StageBoss {
 
     this.legL = null;
     this.legR = null;
+    this.crabLegs = [];
     this.bossSpinners = [];
+    this.floatingParts = [];
+
+    // 預設左右副部位偏移與核心配色（各關卡各自覆寫以拉開體型與風格差異）
+    this.sidePartOffsetX = 3.4;
+    this.sidePartOffsetZ = 0.5;
+    let coreBaseColor = 0x38bdf8;
+    let coreEmissiveColor = 0x0ea5e9;
+    let ringColor = 0x7dd3fc;
 
     if (this.stageKey === 'city') {
-      // Stage 1：雙足步行坦克 IRON STRIDER MK-I
+      // Stage 1：雙足步行坦克 IRON STRIDER MK-I（軍灰＋警示紅重甲＋雙液壓巨腿）
+      this.sidePartOffsetX = 3.35;
+      this.sidePartOffsetZ = 0.55;
       const buildLeg = () => {
         const leg = new THREE.Group();
-        const thigh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 1.55), armorMat);
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 1.6), armorMat);
         thigh.position.set(0, 1.25, -0.15);
-        thigh.castShadow = true;
-        const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.3, 8), pistonMat);
-        piston.position.set(0, 1.1, 0.65);
+        const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.35, 8), pistonMat);
+        piston.position.set(0, 1.1, 0.68);
         piston.rotation.x = 0.28;
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.45, 2.6), darkMetal);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.46, 2.7), darkMetal);
         foot.position.set(0, 0.24, 0.35);
         leg.add(thigh, piston, foot);
         return leg;
@@ -767,148 +779,218 @@ class StageBoss {
         createExtrudedShape([[-2.2, 2.25], [-2.95, 0.8], [-2.8, -1.85], [-1.8, -2.35], [1.8, -2.35], [2.8, -1.85], [2.95, 0.8], [2.2, 2.25]], 1.25, 0.14),
         armorMat
       );
-      hull.castShadow = true;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 3.2), accentMat);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.58, 3.2), accentMat);
       deck.position.set(0, 0.85, -0.15);
       this.chassis.add(hull, deck);
     } else if (this.stageKey === 'skyfort') {
-      // Stage 2：萬米高空超巨型飛翼母艦 VALKYRIE ARK（寬幅飛翼＋雙反重力旋轉渦輪引擎）
+      // Stage 2：萬米高空超巨型飛翼母艦 VALKYRIE ARK（12 單位超大翼展＋雙發光反重力渦輪艙）
+      this.sidePartOffsetX = 4.35;
+      this.sidePartOffsetZ = -0.15;
+      coreBaseColor = 0x7dd3fc;
+      coreEmissiveColor = 0x0284c7;
+      ringColor = 0x38bdf8;
       const wingHull = new THREE.Mesh(
-        createExtrudedShape([[0, 2.6], [5.4, -0.4], [4.8, -2.4], [1.8, -1.8], [-1.8, -1.8], [-4.8, -2.4], [-5.4, -0.4]], 1.0, 0.12),
+        createExtrudedShape([[0, 2.8], [6.2, -0.2], [5.4, -2.6], [2.2, -1.8], [0, -2.5], [-2.2, -1.8], [-5.4, -2.6], [-6.2, -0.2]], 0.95, 0.12),
         armorMat
       );
-      wingHull.castShadow = true;
-      for (const tx of [-2.8, 2.8]) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.12, 8, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(tx, 0.55, -0.6);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.25), pistonMat);
-        blade.position.set(tx, 0.55, -0.6);
-        this.chassis.add(ring, blade);
-        this.bossSpinners.push(blade);
-      }
-      this.chassis.add(wingHull);
+      const flightDeck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.32, 4.8), accentMat);
+      flightDeck.position.set(0, 0.65, -0.3);
+      const deckStripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 4.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      deckStripe.position.set(0, 0.84, -0.2);
+      this.chassis.add(wingHull, flightDeck, deckStripe);
     } else if (this.stageKey === 'desert') {
-      // Stage 3：沙漠重裝四履帶陸上巡洋戰艦 SANDSTORM FORTRESS
-      for (const tx of [-3.1, -1.8, 1.8, 3.1]) {
-        const track = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 5.4), darkMetal);
-        track.position.set(tx, 0.55, 0);
-        track.castShadow = true;
+      // Stage 3：沙漠重裝四履帶陸上巡洋戰艦 SANDSTORM FORTRESS（寬大厚重裝甲堡壘＋前推土防盾＋雷達碟）
+      this.sidePartOffsetX = 3.7;
+      this.sidePartOffsetZ = 0.4;
+      coreBaseColor = 0xf59e0b;
+      coreEmissiveColor = 0xd97706;
+      ringColor = 0xfde047;
+      for (const tx of [-3.3, -1.9, 1.9, 3.3]) {
+        const track = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.15, 5.8), darkMetal);
+        track.position.set(tx, 0.58, 0);
         this.root.add(track);
       }
       const fortressHull = new THREE.Mesh(
-        createExtrudedShape([[-2.8, 2.6], [-3.4, 1.2], [-3.2, -2.4], [3.2, -2.4], [3.4, 1.2], [2.8, 2.6]], 1.35, 0.14),
+        createExtrudedShape([[-3.0, 2.7], [-3.8, 1.2], [-3.6, -2.6], [3.6, -2.6], [3.8, 1.2], [3.0, 2.7]], 1.45, 0.15),
         armorMat
       );
-      fortressHull.castShadow = true;
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.75, 2.8), accentMat);
-      bridge.position.set(0, 0.95, -0.5);
-      this.chassis.add(fortressHull, bridge);
+      const ramBlade = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.72, 0.75), accentMat);
+      ramBlade.position.set(0, 0.1, 2.95);
+      ramBlade.rotation.x = 0.35;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.85, 2.6), accentMat);
+      bridge.position.set(0, 0.98, -0.75);
+      const radarDish = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.18, 0.45, 12), pistonMat);
+      radarDish.position.set(0, 1.65, -1.4);
+      radarDish.rotation.x = 0.45;
+      this.bossSpinners.push(radarDish);
+      this.chassis.add(fortressHull, ramBlade, bridge, radarDish);
     } else if (this.stageKey === 'maglev') {
-      // Stage 4：賽博龐克超重型磁浮裝甲砲車 HYPERION EXPRESS
+      // Stage 4：賽博龐克超重型磁浮裝甲砲車 HYPERION EXPRESS（狹長超流線尖首砲車＋霓虹磁浮導軌）
+      this.sidePartOffsetX = 3.65;
+      this.sidePartOffsetZ = 0.75;
+      coreBaseColor = 0x22f3ff;
+      coreEmissiveColor = 0x06b6d4;
+      ringColor = 0xff2ec4;
       const trainHull = new THREE.Mesh(
-        createExtrudedShape([[0, 3.6], [2.2, 2.2], [2.6, -3.0], [-2.6, -3.0], [-2.2, 2.2]], 1.35, 0.12),
+        createExtrudedShape([[0, 4.4], [1.9, 2.6], [2.4, -3.5], [1.4, -4.1], [-1.4, -4.1], [-2.4, -3.5], [-1.9, 2.6]], 1.3, 0.12),
         armorMat
       );
-      trainHull.castShadow = true;
-      for (const nx of [-2.4, 2.4]) {
-        const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 5.4), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
-        railGlow.position.set(nx, 0.2, -0.2);
+      const neonSpine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 7.2), new THREE.MeshBasicMaterial({ color: 0xff2ec4 }));
+      neonSpine.position.set(0, 0.76, 0.1);
+      for (const nx of [-2.25, 2.25]) {
+        const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 6.2), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
+        railGlow.position.set(nx, 0.25, -0.2);
         this.chassis.add(railGlow);
       }
-      this.chassis.add(trainHull);
-    } else if (this.stageKey === 'jungle') {
-      // Stage 5：熱帶叢林超重型雙旋翼匿蹤空中砲艇 APEX GUNSHIP
-      const body = new THREE.Mesh(
-        createExtrudedShape([[0, 3.2], [1.4, 1.4], [1.6, -2.2], [0.8, -3.0], [-0.8, -3.0], [-1.6, -2.2], [-1.4, 1.4]], 1.1, 0.12),
+      this.chassis.add(trainHull, neonSpine);
+    } else if (this.stageKey === 'ocean') {
+      // Stage 5：太平洋超巨型雙艦島航空母艦 AEGIS TITAN CVN-09（巨幅斜角飛行甲板＋黃白跑道標線＋雙神盾雷達艦島）
+      this.sidePartOffsetX = 3.9;
+      this.sidePartOffsetZ = 0.6;
+      coreBaseColor = 0x38bdf8;
+      coreEmissiveColor = 0x0284c7;
+      ringColor = 0xfacc15;
+      this.chassis.position.y = 1.55;
+      const carrierDeck = new THREE.Mesh(
+        createExtrudedShape([[-2.6, 4.4], [-3.8, 1.4], [-3.6, -4.0], [3.6, -4.0], [3.8, 1.4], [2.6, 4.4]], 1.4, 0.14),
         armorMat
       );
-      body.castShadow = true;
-      const stubWing = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.28, 1.6), accentMat);
-      stubWing.position.set(0, 0.2, 0.2);
-      // 雙高速旋轉同軸主旋翼
-      for (const rx of [-2.6, 2.6]) {
-        const rotor = new THREE.Group();
-        rotor.position.set(rx, 1.15, 0.2);
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 0.22), darkMetal);
-        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 4.2), darkMetal);
-        rotor.add(b1, b2);
-        this.chassis.add(rotor);
-        this.bossSpinners.push(rotor);
+      // 飛行甲板起飛標線與阻攔索條紋
+      const runwayLine = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 7.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      runwayLine.position.set(0, 0.78, 0.2);
+      const angledLine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 6.2), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+      angledLine.position.set(-1.35, 0.78, 0.4);
+      angledLine.rotation.y = 0.18;
+      // 雙神盾艦島指揮塔＋旋轉雷達陣列
+      for (const ix of [-2.8, 2.8]) {
+        const island = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.55, 2.6), accentMat);
+        island.position.set(ix, 1.45, -1.6);
+        const radarBar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.26), pistonMat);
+        radarBar.position.set(ix, 2.55, -1.6);
+        this.bossSpinners.push(radarBar);
+        this.chassis.add(island, radarBar);
       }
-      this.chassis.add(body, stubWing);
+      this.chassis.add(carrierDeck, runwayLine, angledLine);
     } else if (this.stageKey === 'volcano') {
-      // Stage 6：火山熔岩巨型鑽探機甲 VULCAN DRILLER（雙旋轉電漿鑽頭臂）
+      // Stage 6：火山熔岩巨型鑽探機甲 VULCAN DRILLER（黑曜石重裝機甲＋雙巨型旋轉電漿鑽頭臂）
+      this.sidePartOffsetX = 3.45;
+      this.sidePartOffsetZ = 1.45;
+      coreBaseColor = 0xff6b2b;
+      coreEmissiveColor = 0xea580c;
+      ringColor = 0xfbbf24;
       const hull = new THREE.Mesh(
-        createExtrudedShape([[-2.4, 2.2], [-3.2, 0.4], [-2.6, -2.2], [2.6, -2.2], [3.2, 0.4], [2.4, 2.2]], 1.45, 0.14),
+        createExtrudedShape([[-2.5, 2.3], [-3.4, 0.3], [-2.8, -2.5], [2.8, -2.5], [3.4, 0.3], [2.5, 2.3]], 1.55, 0.14),
         armorMat
       );
-      hull.castShadow = true;
-      const lavaCoreGlow = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.15, 0.45), new THREE.MeshBasicMaterial({ color: 0xff6b2b }));
-      lavaCoreGlow.position.set(0, 0.85, 1.4);
-      // 左右旋轉巨型鑽頭
-      for (const dx of [-3.3, 3.3]) {
-        const drill = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.4, 6), pistonMat);
-        drill.rotation.x = Math.PI / 2;
-        drill.position.set(dx, 0.2, 2.8);
-        this.chassis.add(drill);
-        this.bossSpinners.push(drill);
+      const lavaVent = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.2, 0.55), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+      lavaVent.position.set(0, 0.88, 1.45);
+      for (const sx of [-1.7, 1.7]) {
+        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 1.4, 8), darkMetal);
+        chimney.position.set(sx, 1.15, -1.65);
+        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 8), new THREE.MeshBasicMaterial({ color: 0xff8800 }));
+        ember.position.set(sx, 1.88, -1.65);
+        this.chassis.add(chimney, ember);
       }
-      this.chassis.add(hull, lavaCoreGlow);
+      this.chassis.add(hull, lavaVent);
     } else if (this.stageKey === 'glacier') {
-      // Stage 7：極地八足重裝冰原要塞 FROSTBITE CRAB
-      const shell = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.5, 1.25, 8), armorMat);
-      shell.castShadow = true;
-      const iceTrim = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      iceTrim.rotation.x = Math.PI / 2;
-      iceTrim.position.y = 0.65;
-      // 八足機械裝甲蟹腳
+      // Stage 7：極地八足重裝冰原要塞 FROSTBITE CRAB（巨型八角甲殼＋8 支會動態擺動的機械蟹足＋冰晶巨螯）
+      this.sidePartOffsetX = 3.95;
+      this.sidePartOffsetZ = 1.3;
+      coreBaseColor = 0xbae6fd;
+      coreEmissiveColor = 0x0284c7;
+      ringColor = 0x38bdf8;
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.75, 1.3, 8), armorMat);
+      const iceCrown = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      iceCrown.rotation.x = Math.PI / 2;
+      iceCrown.position.y = 0.68;
+      // 八足關節蟹腳（會隨橫移節奏擺動）
       for (const side of [-1, 1]) {
         for (let l = 0; l < 4; l++) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.35, 0.42), darkMetal);
-          leg.position.set(side * 3.6, -0.4, -1.6 + l * 1.1);
-          leg.rotation.z = side * -0.45;
-          this.chassis.add(leg);
+          const legGroup = new THREE.Group();
+          legGroup.position.set(side * 3.1, -0.25, -1.7 + l * 1.15);
+          const upper = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.34, 0.42), accentMat);
+          upper.position.set(side * 0.85, 0.1, 0);
+          upper.rotation.z = side * 0.22;
+          const clawTip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35, 5), pistonMat);
+          clawTip.position.set(side * 1.85, -0.45, 0);
+          clawTip.rotation.z = side * -0.42;
+          legGroup.add(upper, clawTip);
+          this.chassis.add(legGroup);
+          this.crabLegs.push({ group: legGroup, side, idx: l });
         }
       }
-      this.chassis.add(shell, iceTrim);
+      this.chassis.add(shell, iceCrown);
     } else {
-      // Stage 8（最終關）：黑洞終極異星母體 ECLIPSE OMEGA（星際無畏艦＋旋轉紫色黑洞引力盤）
-      this.chassis.position.y = 2.25;
+      // Stage 8（最終關）：黑洞終極異星母體 ECLIPSE OMEGA（星際無畏艦＋雙層反向旋轉黑洞吸積盤＋奇點黑洞核）
+      this.sidePartOffsetX = 4.3;
+      this.sidePartOffsetZ = 0.35;
+      coreBaseColor = 0xd946ef;
+      coreEmissiveColor = 0x9333ea;
+      ringColor = 0xf0abfc;
+      this.chassis.position.y = 2.35;
       const dreadnoughtHull = new THREE.Mesh(
-        createExtrudedShape([[0, 3.8], [2.4, 1.6], [4.5, -0.8], [3.0, -3.2], [-3.0, -3.2], [-4.5, -0.8], [-2.4, 1.6]], 1.2, 0.14),
+        createExtrudedShape([[0, 4.2], [2.6, 1.7], [5.2, -0.8], [3.2, -3.5], [0, -2.5], [-3.2, -3.5], [-5.2, -0.8], [-2.6, 1.7]], 1.25, 0.14),
         armorMat
       );
-      dreadnoughtHull.castShadow = true;
       const accretionRing = new THREE.Mesh(
-        new THREE.TorusGeometry(4.4, 0.16, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.85 })
+        new THREE.TorusGeometry(4.8, 0.18, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.9 })
       );
       accretionRing.rotation.x = Math.PI / 2;
       accretionRing.position.y = 0.35;
-      this.bossSpinners.push(accretionRing);
-      const wingBeam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.12, 0.38), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.1, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85 })
+      );
+      innerRing.rotation.x = Math.PI / 2;
+      innerRing.position.y = 0.65;
+      this.bossSpinners.push(accretionRing, innerRing);
+      const wingBeam = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.14, 0.38), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
       wingBeam.position.set(0, 0.45, -0.6);
-      this.chassis.add(dreadnoughtHull, accretionRing, wingBeam);
+      this.chassis.add(dreadnoughtHull, accretionRing, innerRing, wingBeam);
     }
 
-    // 主核心反應爐（防爆門＋可升起過載電漿核心＋雙層能量環）
+    // 主核心反應爐（防爆門＋依關卡差異化的核心幾何體＋雙層能量環）
     this.coreGroup = new THREE.Group();
     this.coreGroup.position.set(0, 1.25, 0.25);
     this.coreMat = new THREE.MeshStandardMaterial({
-      color: this.stageKey === 'space' ? 0xc026d3 : 0x38bdf8,
-      emissive: this.stageKey === 'space' ? 0xa21caf : 0x0ea5e9,
-      emissiveIntensity: 0.85,
+      color: coreBaseColor,
+      emissive: coreEmissiveColor,
+      emissiveIntensity: 0.95,
       roughness: 0.15,
       metalness: 0.4,
     });
     this.coreElevator = new THREE.Group();
-    const coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(1.12, 1), this.coreMat);
-    this.coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.1, 8, 24), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+
+    let coreGeo;
+    if (this.stageKey === 'blackhole') {
+      // 黑洞奇點：漆黑事件視界核＋亮紫光暈外環
+      const blackHoleSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.92, 16, 14),
+        new THREE.MeshBasicMaterial({ color: 0x05020a })
+      );
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.14, 10, 28), this.coreMat);
+      halo.rotation.x = Math.PI / 2;
+      this.coreElevator.add(blackHoleSphere, halo);
+    } else if (this.stageKey === 'glacier') {
+      coreGeo = new THREE.OctahedronGeometry(1.22, 0);
+      this.coreElevator.add(new THREE.Mesh(coreGeo, this.coreMat));
+    } else if (this.stageKey === 'maglev') {
+      coreGeo = new THREE.BoxGeometry(1.2, 0.95, 2.3);
+      this.coreElevator.add(new THREE.Mesh(coreGeo, this.coreMat));
+    } else if (this.stageKey === 'volcano') {
+      coreGeo = new THREE.DodecahedronGeometry(1.2, 0);
+      this.coreElevator.add(new THREE.Mesh(coreGeo, this.coreMat));
+    } else {
+      coreGeo = new THREE.IcosahedronGeometry(1.12, 1);
+      this.coreElevator.add(new THREE.Mesh(coreGeo, this.coreMat));
+    }
+
+    this.coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.1, 8, 24), new THREE.MeshBasicMaterial({ color: ringColor }));
     this.coreRing.rotation.x = Math.PI / 2;
-    this.coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff55aa }));
+    this.coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff55aa }));
     this.coreRing2.visible = false;
-    this.coreElevator.add(coreOrb, this.coreRing, this.coreRing2);
+    this.coreElevator.add(this.coreRing, this.coreRing2);
 
     this.coreShieldL = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.5, 2.4), darkMetal);
     this.coreShieldL.position.set(-0.65, 0.65, 0);
@@ -919,8 +1001,8 @@ class StageBoss {
 
     // 階段 2 變形伸出的隱藏副雷射砲
     this.hiddenCannons = new THREE.Group();
-    for (const cx of [-1.5, 1.5]) {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.0, 8), darkMetal);
+    for (const cx of [-1.55, 1.55]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.1, 8), darkMetal);
       c.rotation.x = Math.PI / 2;
       c.position.set(cx, 0.5, 1.15);
       this.hiddenCannons.add(c);
@@ -929,35 +1011,148 @@ class StageBoss {
     this.hiddenCannons.visible = false;
     this.chassis.add(this.hiddenCannons);
 
-    // 左右損毀焦黑砲座殘骸
+    // 左右損毀焦黑殘骸（對齊各關卡專屬位置）
     const charredMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.95, metalness: 0.3 });
     this.leftHusk = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 0.45, 8), charredMat);
-    this.leftHusk.position.set(-3.4, 0.25, 0.5);
+    this.leftHusk.position.set(-this.sidePartOffsetX, 0.25, this.sidePartOffsetZ);
     this.leftHusk.visible = false;
     this.rightHusk = this.leftHusk.clone();
-    this.rightHusk.position.x = 3.4;
+    this.rightHusk.position.x = this.sidePartOffsetX;
     this.chassis.add(this.leftHusk, this.rightHusk);
 
-    // 左右可破壞重砲台（依關卡微調外型）
-    this.leftTurretGroup = this._buildHeavyTurret(accentMat, darkMetal);
-    this.leftTurretGroup.position.set(-3.4, 0.5, 0.5);
-    this.rightTurretGroup = this._buildHeavyTurret(accentMat, darkMetal);
-    this.rightTurretGroup.position.set(3.4, 0.5, 0.5);
+    // 左右專屬可破壞副部位（依 8 關主題獨立建造：砲塔／反重力渦輪／飛彈塔／浮空軌道砲／旋翼艙／電漿鑽頭／冷凍巨螯／重力稜柱）
+    this.leftTurretGroup = this._buildStageSidePart(-1, accentMat, darkMetal, pistonMat);
+    this.leftTurretGroup.position.set(-this.sidePartOffsetX, 0.5, this.sidePartOffsetZ);
+    this.rightTurretGroup = this._buildStageSidePart(1, accentMat, darkMetal, pistonMat);
+    this.rightTurretGroup.position.set(this.sidePartOffsetX, 0.5, this.sidePartOffsetZ);
     this.chassis.add(this.leftTurretGroup, this.rightTurretGroup);
   }
 
-  _buildHeavyTurret(accentMat, darkMat) {
+  /**
+   * 依 8 關卡打造完全不同外型的左右可破壞副部位
+   */
+  _buildStageSidePart(side, accentMat, darkMat, pistonMat) {
     const g = new THREE.Group();
-    // 斜角複合裝甲砲塔（取代方形積木）+ 側掛火箭莢艙 + 雙聯裝帶散熱套筒重砲管
+
+    if (this.stageKey === 'skyfort') {
+      // S2 空中要塞：巨型發光反重力渦輪引擎莢艙
+      const casing = new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.38, 0.72, 16), accentMat);
+      const glowRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.14, 8, 22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      glowRing.rotation.x = Math.PI / 2;
+      glowRing.position.y = 0.42;
+      const turbine = new THREE.Group();
+      turbine.position.y = 0.32;
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.1, 0.28), pistonMat);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 2.05), pistonMat);
+      turbine.add(b1, b2);
+      this.bossSpinners.push(turbine);
+      g.add(casing, glowRing, turbine);
+      return g;
+    }
+
+    if (this.stageKey === 'desert') {
+      // S3 沙漠堡壘：重型八聯裝飛彈發射箱＋長管沙漠榴彈砲
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.05, 2.2), accentMat);
+      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 3.1, 8), darkMat);
+      cannon.rotation.x = Math.PI / 2;
+      cannon.position.set(side * -0.25, 0.1, 1.7);
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.72, 1.15), darkMat);
+      pod.position.set(side * 0.65, 0.52, 0.3);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      glow.position.set(side * 0.65, 0.52, 0.9);
+      g.add(box, cannon, pod, glow);
+      return g;
+    }
+
+    if (this.stageKey === 'maglev') {
+      // S4 磁浮砲車：分離懸浮式霓虹雙軌磁軌砲翼
+      const pod = new THREE.Mesh(
+        createExtrudedShape([[0, 2.1], [0.75, 0.8], [0.85, -1.6], [-0.85, -1.6], [-0.75, 0.8]], 0.75, 0.08),
+        accentMat
+      );
+      const railL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 3.4), darkMat);
+      railL.position.set(-0.34, 0.15, 1.35);
+      const railR = railL.clone();
+      railR.position.x = 0.34;
+      const plasmaCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 3.0), new THREE.MeshBasicMaterial({ color: 0x22f3ff }));
+      plasmaCore.position.set(0, 0.22, 1.35);
+      g.add(pod, railL, railR, plasmaCore);
+      this.floatingParts.push({ group: g, baseY: 0.55, phase: side > 0 ? 0 : Math.PI });
+      return g;
+    }
+
+    if (this.stageKey === 'ocean') {
+      // S5 海上航母：三聯裝大型海軍艦砲塔＋神盾垂直飛彈發射井（VLS）
+      const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.95, 10), accentMat);
+      const vlsBox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.3), darkMat);
+      vlsBox.position.set(0, 0.55, -0.45);
+      for (const bx of [-0.42, 0, 0.42]) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.75, 8), pistonMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(bx, 0.15, 1.65);
+        g.add(barrel);
+      }
+      const radar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      radar.position.set(0, 0.9, -0.45);
+      g.add(turretBase, vlsBox, radar);
+      return g;
+    }
+
+    if (this.stageKey === 'volcano') {
+      // S6 火山鑽探機甲：巨型旋轉電漿鑽頭臂（直接當作可破壞左右武裝！）
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.15, 1.55), accentMat);
+      const drillGroup = new THREE.Group();
+      drillGroup.position.set(0, 0, 1.8);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.9, 6), pistonMat);
+      cone.rotation.x = Math.PI / 2;
+      const magmaRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.12, 6, 12), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+      magmaRing.position.z = -0.8;
+      drillGroup.add(cone, magmaRing);
+      this.bossSpinners.push(drillGroup);
+      g.add(shoulder, drillGroup);
+      return g;
+    }
+
+    if (this.stageKey === 'glacier') {
+      // S7 極地冰川巨蟹：重裝冷凍巨螯鉗砲（蟹鉗造型＋冰藍冷凍光芯）
+      const armBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.6), accentMat);
+      const pincerOut = new THREE.Mesh(
+        createExtrudedShape([[0, 2.4], [0.65, 0.6], [0.45, -0.6], [-0.25, -0.6], [-0.1, 1.1]], 0.65, 0.08),
+        pistonMat
+      );
+      pincerOut.position.set(side * 0.45, 0.05, 1.0);
+      const pincerIn = new THREE.Mesh(
+        createExtrudedShape([[0, 1.9], [0.35, 0.3], [0.25, -0.5], [-0.35, -0.5], [-0.2, 0.9]], 0.58, 0.08),
+        pistonMat
+      );
+      pincerIn.position.set(side * -0.42, 0.05, 0.95);
+      const cryoCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      cryoCore.position.set(0, 0.3, 1.35);
+      g.add(armBase, pincerOut, pincerIn, cryoCore);
+      return g;
+    }
+
+    if (this.stageKey === 'blackhole') {
+      // S8 黑洞終極母體：懸浮異星重力護盾結晶稜柱塔
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.18, 0),
+        new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x9333ea, emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.6 })
+      );
+      crystal.scale.set(0.85, 1.45, 0.85);
+      const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.1, 8, 22), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      orbitRing.rotation.x = Math.PI / 2.4;
+      this.bossSpinners.push(crystal, orbitRing);
+      g.add(crystal, orbitRing);
+      this.floatingParts.push({ group: g, baseY: 0.8, phase: side > 0 ? 0 : Math.PI });
+      return g;
+    }
+
+    // S1 都市雙足步行坦克：經典斜角重型雙聯裝火神砲塔
     const housing = new THREE.Mesh(
       createExtrudedShape([[-0.72, 1.15], [-1.02, 0.15], [-0.88, -1.15], [0.88, -1.15], [1.02, 0.15], [0.72, 1.15]], 0.95, 0.1),
       accentMat
     );
-    housing.castShadow = true;
-    const sensor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.24, 0.36),
-      new THREE.MeshBasicMaterial({ color: this.stageKey === 'space' ? 0x22d3ee : 0xff2244 })
-    );
+    const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.36), new THREE.MeshBasicMaterial({ color: 0xff2244 }));
     sensor.position.set(0, 0.62, 0.55);
 
     for (const bx of [-0.36, 0.36]) {
@@ -1022,7 +1217,7 @@ class StageBoss {
       case BOSS_STATES.INTRO:
         return `警戒：${this.stageCfg.bossName} 進場中`;
       case BOSS_STATES.PHASE1_ASSAULT:
-        return '階段 1：核心閉鎖！優先摧毀左右砲台';
+        return '階段 1：核心閉鎖！優先摧毀左右武裝';
       case BOSS_STATES.TRANSFORMING:
         return '⚠ 機械變形中：核心防爆門展開！';
       case BOSS_STATES.PHASE2_OVERDRIVE:
@@ -1084,8 +1279,8 @@ class StageBoss {
         this.state = BOSS_STATES.PHASE1_ASSAULT;
       }
     } else if (this.state === BOSS_STATES.PHASE1_ASSAULT) {
-      this.x = Math.sin(this.age * 0.65) * 4.8;
-      this._animateMotion(dt, 3.4, false);
+      this._updateBossMovement(dt, 1);
+      this._animateMotion(dt, 3.6, false);
       this._updatePhase1Fire(dt, players, weaponSystem);
     } else if (this.state === BOSS_STATES.TRANSFORMING) {
       this.stateTimer -= dt;
@@ -1104,7 +1299,7 @@ class StageBoss {
         this.coreFireTimer = 0.5;
       }
     } else if (this.state === BOSS_STATES.PHASE2_OVERDRIVE) {
-      this.x = Math.sin(this.age * 1.12) * 5.2;
+      this._updateBossMovement(dt, 2);
       this._animateMotion(dt, 5.4, false);
       this.coreRing.rotation.z += dt * 8.5;
       this.coreRing2.rotation.x += dt * 6;
@@ -1136,13 +1331,73 @@ class StageBoss {
     this.root.position.set(this.x, WORLD.GROUND_Y, this.z);
   }
 
+  /**
+   * 依 8 關卡 Boss 特性差異化機動路徑（橫移、8字盤旋、切軌急停、鑽頭前衝、螃蟹步）
+   */
+  _updateBossMovement(dt, phase) {
+    const mult = phase === 2 ? 1.4 : 1.0;
+    const t = this.age * mult;
+    switch (this.stageKey) {
+      case 'skyfort':
+        this.x = Math.sin(t * 0.48) * 5.2;
+        this.z = this.targetZ + Math.sin(t * 0.9) * 1.1;
+        break;
+      case 'desert':
+        this.x = Math.sin(t * 0.52) * 4.6;
+        this.z = this.targetZ + Math.max(0, Math.sin(t * 0.7)) * 1.8;
+        break;
+      case 'maglev': {
+        // 高速切軌橫移（分段駐停開火）
+        const wave = Math.sin(t * 0.95);
+        this.x = Math.sign(wave) * Math.pow(Math.abs(wave), 0.45) * 5.8;
+        this.z = this.targetZ;
+        break;
+      }
+      case 'ocean':
+        // 超級航空母艦：穩重巨艦橫向巡航壓迫
+        this.x = Math.sin(t * 0.44) * 4.4;
+        this.z = this.targetZ + Math.sin(t * 0.6) * 0.9;
+        break;
+      case 'volcano': {
+        // 火山鑽探機甲：週期性前衝鑽擊壓迫再後撤
+        this.x = Math.sin(t * 0.62) * 4.5;
+        const lunge = Math.max(0, Math.sin(t * 0.85 - 0.8));
+        this.z = this.targetZ + Math.pow(lunge, 3) * 4.2;
+        break;
+      }
+      case 'glacier':
+        // 極地巨蟹：急停急走橫向螃蟹步
+        this.x = Math.sin(t * 1.05) * 5.1;
+        this.z = this.targetZ + Math.cos(t * 2.1) * 0.9;
+        break;
+      case 'blackhole':
+        // 黑洞母體：莊嚴大範圍重力漂移
+        this.x = Math.sin(t * 0.58) * 4.9;
+        this.z = this.targetZ + Math.cos(t * 0.65) * 1.5;
+        break;
+      default:
+        // Stage 1 雙足步行坦克
+        this.x = Math.sin(t * 0.65) * 4.8;
+        this.z = this.targetZ;
+        break;
+    }
+  }
+
   _animateMotion(dt, speed, footstepShake) {
     this.walkCycle += dt * speed;
     const s = Math.sin(this.walkCycle);
-    for (const sp of this.bossSpinners) {
-      if (this.stageKey === 'volcano') sp.rotation.y += dt * 11;
-      else if (this.stageKey === 'blackhole') sp.rotation.z += dt * 2.5;
+    for (let i = 0; i < this.bossSpinners.length; i++) {
+      const sp = this.bossSpinners[i];
+      if (this.stageKey === 'volcano') sp.rotation.z += dt * 13;
+      else if (this.stageKey === 'blackhole') sp.rotation.z += dt * (i % 2 === 0 ? 2.8 : -4.2);
+      else if (this.stageKey === 'desert') sp.rotation.y += dt * 3.5;
       else sp.rotation.y += dt * 16; // 空中要塞渦輪／叢林雙旋翼高速旋轉
+    }
+    for (const fp of this.floatingParts) {
+      fp.group.position.y = fp.baseY + Math.sin(this.age * 3.2 + fp.phase) * 0.35;
+    }
+    for (const cl of this.crabLegs) {
+      cl.group.rotation.y = Math.sin(this.walkCycle * 1.8 + cl.idx * 1.2) * 0.25 * cl.side;
     }
     if (this.legL && this.legR) {
       this.legL.position.z = s * 0.9;
@@ -1152,25 +1407,70 @@ class StageBoss {
         this.lastStepSign = Math.sign(s);
         this.fx.addShake(0.22);
       }
-    } else if (this.stageKey === 'blackhole' || this.stageKey === 'skyfort' || this.stageKey === 'jungle') {
-      this.chassis.position.y = 2.2 + Math.sin(this.walkCycle * 0.7) * 0.32;
+    } else if (this.stageKey === 'blackhole' || this.stageKey === 'skyfort') {
+      this.chassis.position.y = 2.25 + Math.sin(this.walkCycle * 0.7) * 0.32;
     }
   }
 
+  /**
+   * 8 關卡專屬 Phase 1 攻擊彈幕（各自具有獨特彈種、節奏與顏色）
+   */
   _updatePhase1Fire(dt, players, weaponSystem) {
     const target = players.find((p) => p.alive) || players[0];
     const bSpd = this.diff.bulletSpeedMult;
     const extra = this.diff.extraBullets;
+    const sk = this.stageKey;
 
     if (this.parts.left.alive) {
       this.leftFireTimer -= dt;
       if (this.leftFireTimer <= 0) {
-        this.leftFireTimer = 1.6 * this.diff.fireRateMult;
-        const base = target ? Math.atan2(target.x - this.parts.left.x, target.z - this.parts.left.z) : 0;
-        const half = 2 + Math.floor(extra / 2);
-        for (let i = -half; i <= half; i++) {
-          const a = base + i * 0.21;
-          weaponSystem.spawnEnemyBullet(this.parts.left.x, this.parts.left.z + 1.2, Math.sin(a) * 8.6 * bSpd, Math.cos(a) * 8.6 * bSpd, 0xff4455, 0.38);
+        const lx = this.parts.left.x;
+        const lz = this.parts.left.z + 1.2;
+        const base = target ? Math.atan2(target.x - lx, target.z - lz) : 0;
+        if (sk === 'skyfort') {
+          this.leftFireTimer = 1.75 * this.diff.fireRateMult;
+          const cnt = 8 + extra;
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 + this.age;
+            weaponSystem.spawnEnemyBullet(lx, lz, Math.sin(a) * 7.6 * bSpd, Math.cos(a) * 7.6 * bSpd, 0x38bdf8, 0.34);
+          }
+        } else if (sk === 'maglev') {
+          // 磁浮軌道砲：高速 3 連直線青藍光束列
+          this.leftFireTimer = 1.15 * this.diff.fireRateMult;
+          for (let k = 0; k < 3; k++) {
+            weaponSystem.spawnEnemyBullet(lx, lz + k * 0.65, 0, (12.5 + k * 0.9) * bSpd, 0x22f3ff, 0.32);
+          }
+        } else if (sk === 'volcano') {
+          // 火山鑽頭：高溫熔岩散射錐
+          this.leftFireTimer = 1.45 * this.diff.fireRateMult;
+          for (let i = -2; i <= 2; i++) {
+            const a = i * 0.24 + Math.sin(this.age * 2) * 0.12;
+            weaponSystem.spawnEnemyBullet(lx, lz + 0.6, Math.sin(a) * 9.5 * bSpd, Math.cos(a) * 9.5 * bSpd, 0xff6b2b, 0.38);
+          }
+        } else if (sk === 'glacier') {
+          // 極地巨螯：十字雪花冰晶擴散彈
+          this.leftFireTimer = 1.55 * this.diff.fireRateMult;
+          const offset = (Math.floor(this.age) % 2) * (Math.PI / 4);
+          for (let i = 0; i < 4; i++) {
+            const a = offset + (i * Math.PI) / 2;
+            weaponSystem.spawnEnemyBullet(lx, lz, Math.sin(a) * 8.4 * bSpd, Math.cos(a) * 8.4 * bSpd, 0xbae6fd, 0.36);
+          }
+        } else if (sk === 'blackhole') {
+          // 黑洞重力稜柱：紫色弧形引力漩渦
+          this.leftFireTimer = 1.3 * this.diff.fireRateMult;
+          for (let i = -2; i <= 2; i++) {
+            const a = base + i * 0.28 + Math.sin(this.age * 2.5) * 0.2;
+            weaponSystem.spawnEnemyBullet(lx, lz, Math.sin(a) * 8.8 * bSpd, Math.cos(a) * 8.8 * bSpd, 0xd946ef, 0.36);
+          }
+        } else {
+          // city / desert / ocean
+          this.leftFireTimer = (sk === 'ocean' ? 1.3 : 1.6) * this.diff.fireRateMult;
+          const half = 2 + Math.floor(extra / 2);
+          const color = sk === 'desert' ? 0xf59e0b : sk === 'ocean' ? 0x38bdf8 : 0xff4455;
+          for (let i = -half; i <= half; i++) {
+            const a = base + i * (sk === 'ocean' ? 0.17 : 0.21);
+            weaponSystem.spawnEnemyBullet(lx, lz, Math.sin(a) * 8.8 * bSpd, Math.cos(a) * 8.8 * bSpd, color, 0.36);
+          }
         }
       }
     }
@@ -1178,47 +1478,131 @@ class StageBoss {
     if (this.parts.right.alive) {
       this.rightFireTimer -= dt;
       if (this.rightFireTimer <= 0) {
-        this.rightFireTimer = 1.3 * this.diff.fireRateMult;
-        const base = target ? Math.atan2(target.x - this.parts.right.x, target.z - this.parts.right.z) : 0;
-        for (const spread of [-0.14, 0, 0.14]) {
-          const a = base + spread;
-          weaponSystem.spawnEnemyBullet(this.parts.right.x, this.parts.right.z + 1.2, Math.sin(a) * 11.2 * bSpd, Math.cos(a) * 11.2 * bSpd, 0xffaa22, 0.34);
+        const rx = this.parts.right.x;
+        const rz = this.parts.right.z + 1.2;
+        const base = target ? Math.atan2(target.x - rx, target.z - rz) : 0;
+        if (sk === 'skyfort') {
+          this.rightFireTimer = 1.75 * this.diff.fireRateMult;
+          const cnt = 8 + extra;
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2 - this.age;
+            weaponSystem.spawnEnemyBullet(rx, rz, Math.sin(a) * 7.6 * bSpd, Math.cos(a) * 7.6 * bSpd, 0x38bdf8, 0.34);
+          }
+        } else if (sk === 'maglev') {
+          this.rightFireTimer = 1.15 * this.diff.fireRateMult;
+          for (let k = 0; k < 3; k++) {
+            weaponSystem.spawnEnemyBullet(rx, rz + k * 0.65, 0, (12.5 + k * 0.9) * bSpd, 0xff2ec4, 0.32);
+          }
+        } else if (sk === 'glacier') {
+          this.rightFireTimer = 1.25 * this.diff.fireRateMult;
+          for (const sp of [-0.1, 0, 0.1]) {
+            const a = base + sp;
+            weaponSystem.spawnEnemyBullet(rx, rz, Math.sin(a) * 12.2 * bSpd, Math.cos(a) * 12.2 * bSpd, 0x38bdf8, 0.3);
+          }
+        } else {
+          this.rightFireTimer = (sk === 'desert' ? 1.1 : 1.3) * this.diff.fireRateMult;
+          const color = sk === 'blackhole' ? 0x22d3ee : sk === 'volcano' ? 0xfbbf24 : 0xffaa22;
+          for (const spread of [-0.14, 0, 0.14]) {
+            const a = base + spread;
+            weaponSystem.spawnEnemyBullet(rx, rz, Math.sin(a) * 11.4 * bSpd, Math.cos(a) * 11.4 * bSpd, color, 0.34);
+          }
         }
       }
     }
 
     this.coreFireTimer -= dt;
     if (this.coreFireTimer <= 0) {
-      this.coreFireTimer = 2.4 * this.diff.fireRateMult;
-      const count = 10 + extra * 2;
+      this.coreFireTimer = (sk === 'blackhole' ? 1.85 : 2.35) * this.diff.fireRateMult;
+      const count = (sk === 'blackhole' ? 14 : sk === 'glacier' ? 12 : 10) + extra * 2;
+      const col =
+        sk === 'blackhole' ? 0xc026d3 :
+        sk === 'volcano' ? 0xff5a1f :
+        sk === 'glacier' ? 0x7dd3fc :
+        sk === 'ocean' ? 0xfacc15 :
+        sk === 'maglev' ? 0xff2ec4 :
+        sk === 'desert' ? 0xf59e0b : 0x38bdf8;
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + this.age;
-        weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 6.8 * bSpd, Math.cos(a) * 6.8 * bSpd, 0x38bdf8, 0.36);
+        weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 6.8 * bSpd, Math.cos(a) * 6.8 * bSpd, col, 0.35);
       }
     }
   }
 
+  /**
+   * 8 關卡專屬 Phase 2 過載彈幕（每關獨特幾何與節奏）
+   */
   _updatePhase2Fire(dt, players, weaponSystem) {
     const bSpd = this.diff.bulletSpeedMult;
-    const arms = 4 + Math.min(2, this.diff.extraBullets);
+    const sk = this.stageKey;
+    const extra = Math.min(2, this.diff.extraBullets);
 
     this.coreFireTimer -= dt;
     if (this.coreFireTimer <= 0) {
-      this.coreFireTimer = 0.22 * this.diff.fireRateMult;
-      this.spiralAngle += this.stageKey === 'space' ? 0.38 : 0.33;
-      for (let arm = 0; arm < arms; arm++) {
-        const a = this.spiralAngle + (arm * Math.PI * 2) / arms;
-        weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 8.6 * bSpd, Math.cos(a) * 8.6 * bSpd, 0xff33aa, 0.36);
+      if (sk === 'blackhole') {
+        // 最終關：雙向反轉 6 臂黑洞引力渦流彈幕
+        this.coreFireTimer = 0.2 * this.diff.fireRateMult;
+        this.spiralAngle += 0.38;
+        const arms = 6 + extra;
+        for (let arm = 0; arm < arms; arm++) {
+          const dir = arm % 2 === 0 ? 1 : -1;
+          const a = dir * this.spiralAngle + (arm * Math.PI * 2) / arms;
+          const col = arm % 2 === 0 ? 0xd946ef : 0x22d3ee;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 9.0 * bSpd, Math.cos(a) * 9.0 * bSpd, col, 0.34);
+        }
+      } else if (sk === 'glacier') {
+        // S7 極地巨蟹：6 瓣冰晶雪花旋轉幾何彈幕
+        this.coreFireTimer = 0.28 * this.diff.fireRateMult;
+        this.spiralAngle += 0.24;
+        for (let arm = 0; arm < 6; arm++) {
+          const a = this.spiralAngle + (arm * Math.PI * 2) / 6;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 8.4 * bSpd, Math.cos(a) * 8.4 * bSpd, 0xbae6fd, 0.34);
+        }
+      } else if (sk === 'volcano') {
+        // S6 火山鑽探：狂暴雙向橘紅岩漿噴發
+        this.coreFireTimer = 0.22 * this.diff.fireRateMult;
+        this.spiralAngle += 0.42;
+        const arms = 5 + extra;
+        for (let arm = 0; arm < arms; arm++) {
+          const a = this.spiralAngle + (arm * Math.PI * 2) / arms;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 9.4 * bSpd, Math.cos(a) * 9.4 * bSpd, arm % 2 === 0 ? 0xff5a1f : 0xfbbf24, 0.36);
+        }
+      } else if (sk === 'maglev') {
+        // S4 磁浮砲車：霓虹波浪掃射光幕
+        this.coreFireTimer = 0.24 * this.diff.fireRateMult;
+        this.spiralAngle += 0.55;
+        const sweep = Math.sin(this.spiralAngle) * 0.75;
+        for (const off of [-0.35, 0, 0.35]) {
+          const a = sweep + off;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 1.0, Math.sin(a) * 10.6 * bSpd, Math.cos(a) * 10.6 * bSpd, off === 0 ? 0xff2ec4 : 0x22f3ff, 0.34);
+        }
+      } else if (sk === 'skyfort') {
+        // S2 空中要塞：8 方向交錯扇形青藍光幕
+        this.coreFireTimer = 0.34 * this.diff.fireRateMult;
+        this.spiralAngle += 0.26;
+        for (let i = -3; i <= 3; i++) {
+          const a = i * 0.22 + Math.sin(this.spiralAngle) * 0.18;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.9, Math.sin(a) * 8.6 * bSpd, Math.cos(a) * 8.6 * bSpd, 0x38bdf8, 0.34);
+        }
+      } else {
+        // city / desert / ocean
+        this.coreFireTimer = 0.22 * this.diff.fireRateMult;
+        this.spiralAngle += 0.33;
+        const arms = 4 + extra;
+        const col = sk === 'desert' ? 0xf59e0b : sk === 'ocean' ? 0x38bdf8 : 0xff33aa;
+        for (let arm = 0; arm < arms; arm++) {
+          const a = this.spiralAngle + (arm * Math.PI * 2) / arms;
+          weaponSystem.spawnEnemyBullet(this.parts.core.x, this.parts.core.z + 0.8, Math.sin(a) * 8.6 * bSpd, Math.cos(a) * 8.6 * bSpd, col, 0.35);
+        }
       }
     }
 
     this.rightFireTimer -= dt;
     if (this.rightFireTimer <= 0) {
-      this.rightFireTimer = 1.35 * this.diff.fireRateMult;
+      this.rightFireTimer = (sk === 'blackhole' ? 1.05 : 1.35) * this.diff.fireRateMult;
       const target = players.find((p) => p.alive) || players[0];
       const base = target ? Math.atan2(target.x - this.x, target.z - this.z) : 0;
-      for (const ox of [-1.5, 1.5]) {
-        weaponSystem.spawnEnemyBullet(this.x + ox, this.z + 2.0, Math.sin(base) * 11.8 * bSpd, Math.cos(base) * 11.8 * bSpd, 0x38f2ff, 0.34);
+      for (const ox of [-1.55, 1.55]) {
+        weaponSystem.spawnEnemyBullet(this.x + ox, this.z + 2.0, Math.sin(base) * 11.8 * bSpd, Math.cos(base) * 11.8 * bSpd, 0x38f2ff, 0.33);
       }
     }
   }
@@ -1337,7 +1721,7 @@ export class EnemyDirector {
       target.x,
       target.isGround ? WORLD.GROUND_Y + 0.5 : WORLD.AIR_Y,
       target.z,
-      this.stageCfg.key === 'space' ? 0xd044ff : target.isGround ? 0xff8833 : 0xff5533,
+      this.stageCfg.key === 'blackhole' ? 0xd044ff : target.isGround ? 0xff8833 : 0xff5533,
       size === 'large' ? 2.1 : size === 'medium' ? 1.3 : 0.9,
       size === 'large' ? 22 : 12
     );

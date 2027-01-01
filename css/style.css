@@ -1195,3 +1195,29 @@ body {
   color: #ffe875;
   font-size: 21px;
 }
+
+/* ================= 全 8 關制霸大結局榮譽橫幅 ================= */
+.campaign-clear-banner {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.22), rgba(56, 189, 248, 0.18));
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.22);
+  text-align: center;
+}
+
+.campaign-medal {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fde047;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+  margin-bottom: 4px;
+}
+
+.campaign-clear-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}

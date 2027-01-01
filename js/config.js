@@ -30,9 +30,9 @@ export const PLAYER_CFG = {
   KEY_SPEED: 17.5,
   // 觸控/滑鼠跟隨平滑係數（高跟手度、低延遲）
   TOUCH_LERP: 28.0,
-  // 初始殘機與炸彈
+  // 初始殘機與炸彈（預設 6 顆，上限 6 顆）
   START_LIVES: 5,
-  START_BOMBS: 3,
+  START_BOMBS: 6,
   MAX_BOMBS: 6,
   INVULN_DURATION: 2.6,
   RESPAWN_DELAY: 1.1,
@@ -56,7 +56,7 @@ export const FIGHTER_ROSTER = [
     defaultWeapon: WEAPON_TYPES.RED,
     weaponLabel: '紅火神砲',
     speedMult: 1.0,
-    startBombs: 3,
+    startBombs: 6,
     primaryHex: '#e63946',
     accentHex: '#ff9f1c',
     stats: { speed: 78, power: 82, area: 92 },
@@ -69,7 +69,7 @@ export const FIGHTER_ROSTER = [
     defaultWeapon: WEAPON_TYPES.BLUE,
     weaponLabel: '藍直線雷射',
     speedMult: 1.18,
-    startBombs: 3,
+    startBombs: 6,
     primaryHex: '#1d6fe8',
     accentHex: '#38f2ff',
     stats: { speed: 96, power: 94, area: 68 },
@@ -82,7 +82,7 @@ export const FIGHTER_ROSTER = [
     defaultWeapon: WEAPON_TYPES.PURPLE,
     weaponLabel: '紫彎曲電漿',
     speedMult: 0.92,
-    startBombs: 4,
+    startBombs: 6,
     primaryHex: '#9333ea',
     accentHex: '#f0abfc',
     stats: { speed: 70, power: 88, area: 96 },
@@ -296,8 +296,8 @@ export const DIFFICULTY_CFG = {
 
 function makeStageTimeline(bossTime, heavyBias = 0) {
   const t = [
-    { time: 1.4,  type: 'scout_v',          x: 0,    count: 5 },
-    { time: 4.2,  type: 'tank_convoy',      x: -5.0, count: 2 + (heavyBias > 0 ? 1 : 0) },
+    { time: 0.35, type: 'scout_v',          x: 0,    count: 5 },
+    { time: 3.2,  type: 'tank_convoy',      x: -5.0, count: 2 + (heavyBias > 0 ? 1 : 0) },
     { time: 6.4,  type: 'scout_line',       x: 5.2,  count: 5 + heavyBias },
     { time: 9.0,  type: 'carrier',          x: 0,    drop: 'P' },
     { time: 11.5, type: 'interceptor_pair', x: 0 },
@@ -369,12 +369,12 @@ export const STAGES = [
   },
   {
     id: 5,
-    key: 'jungle',
-    shortName: 'S5 熱帶叢林',
-    title: 'STAGE 5 — 暴風雨・熱帶叢林峽谷',
-    groundTexture: 'assets/jungle_ground.jpg',
-    bossName: 'APEX GUNSHIP',
-    bossSubtitle: '超重型雙旋翼匿蹤空中砲艇現身 — 先摧毀雙旋翼艙！',
+    key: 'ocean',
+    shortName: 'S5 航母',
+    title: 'STAGE 5 — 太平洋・海上航空母艦艦隊',
+    groundTexture: 'assets/ocean_ground.jpg',
+    bossName: 'AEGIS TITAN CVN-09',
+    bossSubtitle: '超巨型雙艦島航空母艦接近中 — 先摧毀左右神盾艦砲塔！',
     bossHpMult: 1.68,
     timeline: makeStageTimeline(65.0, 1),
   },

@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>SkyThunder 2.5D — 雷霆戰域</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20270101" />
   <script type="importmap">
     {
       "imports": {
@@ -30,7 +30,7 @@
           <span id="p1-weapon-badge" class="weapon-badge weapon-red">VULCAN Lv1</span>
           <span id="p1-sub-badge" class="sub-badge hidden">M1</span>
           <span class="icon-group" title="殘機">✈<span id="p1-lives">5</span></span>
-          <span class="icon-group" title="集束炸彈">💣<span id="p1-bombs">3</span></span>
+          <span class="icon-group" title="集束炸彈">💣<span id="p1-bombs">6</span></span>
         </div>
 
         <!-- 右上角橫排精巧控制小圖示 -->
@@ -79,7 +79,7 @@
             <ellipse cx="29" cy="29" rx="2.2" ry="5.5" fill="rgba(255,255,255,0.55)" />
           </g>
         </svg>
-        <span id="bomb-btn-count" class="bomb-count">3</span>
+        <span id="bomb-btn-count" class="bomb-count">6</span>
       </button>
 
       <!-- 底部操作提示（開局數秒後自動淡出） -->
@@ -126,7 +126,7 @@
               <button class="cockpit-btn toggle-btn" data-stage="1">S2 高空</button>
               <button class="cockpit-btn toggle-btn" data-stage="2">S3 沙漠</button>
               <button class="cockpit-btn toggle-btn" data-stage="3">S4 磁浮</button>
-              <button class="cockpit-btn toggle-btn" data-stage="4">S5 叢林</button>
+              <button class="cockpit-btn toggle-btn" data-stage="4">S5 航母</button>
               <button class="cockpit-btn toggle-btn" data-stage="5">S6 火山</button>
               <button class="cockpit-btn toggle-btn" data-stage="6">S7 冰川</button>
               <button class="cockpit-btn toggle-btn" data-stage="7">S8 黑洞</button>
@@ -186,11 +186,15 @@
       </div>
     </div>
 
-    <!-- 結算畫面（Game Over / Stage Clear） -->
+    <!-- 結算畫面（Game Over / Stage Clear / 全 8 關制霸大結局） -->
     <div id="result-overlay" class="overlay hidden">
       <div class="menu-card compact">
         <div id="result-badge" class="title-badge">MISSION RESULT</div>
         <h2 id="result-title" class="overlay-title">STAGE CLEAR</h2>
+        <div id="campaign-clear-banner" class="campaign-clear-banner hidden">
+          <div class="campaign-medal" id="campaign-rank">RANK S+</div>
+          <div class="campaign-clear-desc" id="campaign-clear-desc">已連續制霸 8/8 戰區（都市前線 → 黑洞墳場）</div>
+        </div>
         <div class="result-scores">
           <div class="score-row">
             <span>1P 總分</span>
@@ -214,6 +218,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=20270101"></script>
 </body>
 </html>

@@ -4,21 +4,20 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js';
-import { AudioEngine } from './audio.js';
-import { WeaponSystem } from './weapons.js';
-import { PlayerFighter } from './player.js';
-import { EnemyDirector } from './enemies.js';
+import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, WEAPON_TYPES, DIFFICULTY_CFG, STAGES } from './config.js?v=20270101';
+import { AudioEngine } from './audio.js?v=20270101';
+import { WeaponSystem } from './weapons.js?v=20270101';
+import { PlayerFighter } from './player.js?v=20270101';
+import { EnemyDirector } from './enemies.js?v=20270101';
 import {
   createArmorTexture,
   createExplosionSpriteSheet,
   createBuildingFacadeMaps,
   createHelipadTexture,
-  createCloudTexture,
   createSmokePuffTexture,
   createMuzzleFlashTexture,
   renderFighterPreviewToDataURL,
-} from './sprites.js';
+} from './sprites.js?v=20270101';
 
 /* ================== 粒子特效與畫面震動管理器（物件池） ================== */
 
@@ -442,13 +441,60 @@ class TerrainManager {
     this.fallbackTexture = this._createProceduralGroundTexture();
     this.groundMat = new THREE.MeshStandardMaterial({
       map: this.fallbackTexture,
-      roughness: 0.85,
-      metalness: 0.08,
+      roughness: 0.94,
+      metalness: 0.04,
     });
 
+    // 快取全關卡共用的寫實 3D 建築材質，避免換關時重複編譯 WebGL PBR Shader 造成頓卡
+    const facadeA = createBuildingFacadeMaps('#3a4a5e');
+    const facadeB = createBuildingFacadeMaps('#475569');
+    const cyberFacade = createBuildingFacadeMaps('#1b2440');
+    this.sharedMats = {
+      roofConcrete: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.1 }),
+      helipad: new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.8 }),
+      acUnit: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.4 }),
+      neonCyan: new THREE.MeshBasicMaterial({ color: 0x22f3ff }),
+      neonMagenta: new THREE.MeshBasicMaterial({ color: 0xff2ec4 }),
+      lamp: new THREE.MeshBasicMaterial({ color: 0xfff3b0 }),
+      tree: new THREE.MeshStandardMaterial({ color: 0x245932, roughness: 0.88 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }),
+      bldgA: new THREE.MeshStandardMaterial({
+        map: facadeA.map, emissive: 0xffffff, emissiveMap: facadeA.emissiveMap, emissiveIntensity: 0.45,
+        roughnessMap: facadeA.roughnessMap, roughness: 0.55, metalness: 0.55,
+      }),
+      bldgB: new THREE.MeshStandardMaterial({
+        map: facadeB.map, emissive: 0xffffff, emissiveMap: facadeB.emissiveMap, emissiveIntensity: 0.4,
+        roughnessMap: facadeB.roughnessMap, roughness: 0.5, metalness: 0.6,
+      }),
+      cyberBldg: new THREE.MeshStandardMaterial({
+        map: cyberFacade.map, emissive: 0xffffff, emissiveMap: cyberFacade.emissiveMap, emissiveIntensity: 1.0,
+        roughness: 0.48, metalness: 0.5,
+      }),
+      sand: new THREE.MeshStandardMaterial({ color: 0x8a6d43, roughness: 0.92, metalness: 0.05 }),
+      bunker: new THREE.MeshStandardMaterial({ map: createArmorTexture('#6f604b', '#473c2c', true), roughness: 0.88, metalness: 0.18 }),
+      silo: new THREE.MeshStandardMaterial({ map: createArmorTexture('#74808c', '#b91c1c', false), roughness: 0.56, metalness: 0.45 }),
+      naval: new THREE.MeshStandardMaterial({ map: createArmorTexture('#3b4a5e', '#38bdf8', true), roughness: 0.52, metalness: 0.55 }),
+      alien: new THREE.MeshStandardMaterial({ map: createArmorTexture('#1e1636', '#c026d3', false), roughness: 0.4, metalness: 0.65 }),
+      steel: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.7 }),
+      hazardRed: new THREE.MeshBasicMaterial({ color: 0xff2a44 }),
+      deckLine: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+      basalt: new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.92, metalness: 0.1 }),
+      lava: new THREE.MeshBasicMaterial({ color: 0xff5a1f }),
+      ice: new THREE.MeshStandardMaterial({ color: 0x7cb3d8, roughness: 0.34, metalness: 0.25 }),
+    };
+
     this._buildStageChunks('city');
-    this._buildClouds();
     this.setStage('city', 'day');
+    // 背景靜默預載全部 8 關卡地板貼圖，進場或換關時 0 延遲立即顯示
+    this._preloadAllStageTextures();
+  }
+
+  _preloadAllStageTextures() {
+    STAGES.forEach((stage, idx) => {
+      window.setTimeout(() => {
+        this._getStageTexture(stage.key);
+      }, 150 + idx * 140);
+    });
   }
 
   _getStageTexture(stageKey) {
@@ -565,37 +611,28 @@ class TerrainManager {
     const planeGeo = new THREE.PlaneGeometry(34, WORLD.CHUNK_LENGTH);
     planeGeo.rotateX(-Math.PI / 2);
 
-    const roofConcreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.1 });
-    const helipadMat = new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.8 });
-    const acUnitMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.4 });
-    const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x22f3ff });
-    const neonMagentaMat = new THREE.MeshBasicMaterial({ color: 0xff2ec4 });
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
-    const treeMat = new THREE.MeshStandardMaterial({ color: 0x245932, roughness: 0.88 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-
-    let bldgMatA, bldgMatB;
+    const m = this.sharedMats;
+    const roofConcreteMat = m.roofConcrete;
+    const helipadMat = m.helipad;
+    const acUnitMat = m.acUnit;
+    const neonCyanMat = m.neonCyan;
+    const neonMagentaMat = m.neonMagenta;
+    const lampMat = m.lamp;
+    const treeMat = m.tree;
+    const trunkMat = m.trunk;
+    const bldgMatA = m.bldgA;
+    const bldgMatB = m.bldgB;
     if (stageKey === 'city') {
-      const facadeA = createBuildingFacadeMaps('#3a4a5e');
-      const facadeB = createBuildingFacadeMaps('#475569');
-      bldgMatA = new THREE.MeshStandardMaterial({
-        map: facadeA.map, emissive: 0xffffff, emissiveMap: facadeA.emissiveMap, emissiveIntensity: 0.45,
-        roughnessMap: facadeA.roughnessMap, roughness: 0.55, metalness: 0.55,
-      });
-      bldgMatB = new THREE.MeshStandardMaterial({
-        map: facadeB.map, emissive: 0xffffff, emissiveMap: facadeB.emissiveMap, emissiveIntensity: 0.4,
-        roughnessMap: facadeB.roughnessMap, roughness: 0.5, metalness: 0.6,
-      });
       this.bldgMaterials = [bldgMatA, bldgMatB];
     }
 
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.9, metalness: 0.05 });
-    const bunkerMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#8d7b60', '#5c4e3a', true), roughness: 0.85, metalness: 0.18 });
-    const siloMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#9aa5b1', '#dc2626', false), roughness: 0.52, metalness: 0.45 });
-    const navalMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#475569', '#38bdf8', true), roughness: 0.5, metalness: 0.55 });
-    const alienMat = new THREE.MeshStandardMaterial({ map: createArmorTexture('#1e1636', '#c026d3', false), roughness: 0.38, metalness: 0.65 });
-    const treeDarkMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.92 });
-    const treeLightMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.88 });
+    const sandMat = m.sand;
+    const bunkerMat = m.bunker;
+    const siloMat = m.silo;
+    const navalMat = m.naval;
+    const alienMat = m.alien;
+    const steelMat = m.steel;
+    const hazardRedMat = m.hazardRed;
 
     for (let i = 0; i < WORLD.CHUNK_COUNT; i++) {
       const chunk = new THREE.Group();
@@ -604,7 +641,7 @@ class TerrainManager {
       chunk.add(ground);
 
       if (stageKey === 'city') {
-        // 第 1 關：玻璃帷幕摩天大樓 + 霓虹屋頂 + 路燈
+        // 第 1 關：玻璃帷幕摩天大樓 + 屋頂空調機組 + 航空警示紅燈 + 霓虹屋頂 + 路燈
         const bldgSpecs = [
           { x: -11.4, z: -11, w: 3.8, h: 4.8, d: 4.4, mat: bldgMatA, helipad: true },
           { x: -10.8, z: -3,  w: 3.0, h: 3.2, d: 3.6, mat: bldgMatB, helipad: false },
@@ -616,16 +653,32 @@ class TerrainManager {
         for (const s of bldgSpecs) {
           const tower = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), s.mat);
           tower.position.set(s.x, s.h * 0.5, s.z);
-          tower.castShadow = true;
           chunk.add(tower);
           const roof = new THREE.Mesh(new THREE.BoxGeometry(s.w * 0.94, 0.14, s.d * 0.94), s.helipad ? helipadMat : roofConcreteMat);
           roof.position.set(s.x, s.h + 0.07, s.z);
           chunk.add(roof);
+          if (!s.helipad) {
+            const ac = new THREE.Mesh(new THREE.BoxGeometry(s.w * 0.35, 0.45, s.d * 0.32), acUnitMat);
+            ac.position.set(s.x + 0.4, s.h + 0.32, s.z - 0.3);
+            const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.4, 5), steelMat);
+            antenna.position.set(s.x - 0.6, s.h + 0.75, s.z + 0.5);
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), hazardRedMat);
+            beacon.position.set(s.x - 0.6, s.h + 1.48, s.z + 0.5);
+            chunk.add(ac, antenna, beacon);
+          }
           const trim = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.12, 0.16, s.d + 0.12), Math.abs(s.z) % 2 === 0 ? neonCyanMat : neonMagentaMat);
           trim.position.set(s.x, s.h - 0.15, s.z);
           chunk.add(trim);
           this.neonTrimMeshes.push(trim);
         }
+        // 高架橋鋼構橫跨標誌與兩側路燈
+        const gantryL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.2, 0.35), steelMat);
+        gantryL.position.set(-6.4, 1.1, 0);
+        const gantryR = gantryL.clone();
+        gantryR.position.x = 6.4;
+        const gantryBeam = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.25, 0.32), steelMat);
+        gantryBeam.position.set(0, 2.15, 0);
+        chunk.add(gantryL, gantryR, gantryBeam);
         for (let lz = -15; lz <= 15; lz += 6) {
           for (const lx of [-5.8, 5.8]) {
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.2, 5), roofConcreteMat);
@@ -643,17 +696,31 @@ class TerrainManager {
           chunk.add(trunk, crown);
         }
       } else if (stageKey === 'skyfort') {
-        // 第 2 關：萬米高空超巨型空中要塞（甲板護欄塔、發光反重力渦輪圓環）
-        for (const [tx, tz] of [[-10.5, -10], [-10.5, 6], [10.5, -6], [10.5, 10]]) {
-          const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 4.5), navalMat);
-          pylon.position.set(tx, 1.2, tz);
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.12, 8, 18), neonCyanMat);
+        // 第 2 關：萬米高空超巨型空中要塞（艦橋防空雷達塔、發光反重力渦輪圓環、彈射甲板導引燈）
+        for (const [tx, tz] of [[-10.8, -10], [-10.8, 6], [10.8, -6], [10.8, 10]]) {
+          const pylon = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.6, 4.8), navalMat);
+          pylon.position.set(tx, 1.3, tz);
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.8, 6), steelMat);
+          mast.position.set(tx, 3.4, tz - 1.0);
+          const dish = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.32), acUnitMat);
+          dish.position.set(tx, 4.2, tz - 1.0);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 8, 18), neonCyanMat);
           ring.rotation.x = Math.PI / 2;
-          ring.position.set(tx, 2.5, tz);
-          chunk.add(pylon, ring);
+          ring.position.set(tx, 2.7, tz + 0.8);
+          chunk.add(pylon, mast, dish, ring);
+        }
+        // 甲板兩側發光彈射導引燈柱
+        for (let gz = -14; gz <= 14; gz += 7) {
+          for (const gx of [-6.8, 6.8]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 2.6), steelMat);
+            rail.position.set(gx, 0.18, gz);
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 2.2), neonCyanMat);
+            strip.position.set(gx, 0.38, gz);
+            chunk.add(rail, strip);
+          }
         }
       } else if (stageKey === 'desert') {
-        // 第 3 關：寫實沙漠軍事基地（拱頂強化機堡、帶警示紋金屬儲油槽、雷達塔與岩層沙丘）
+        // 第 3 關：寫實沙漠軍事基地（拱頂強化機堡、輸油管線連接儲油槽、通訊雷達塔與岩層沙丘）
         for (const [bx, bz] of [[-11.2, -10], [-10.6, 6], [11.0, -5], [10.8, 10]]) {
           const base = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.3, 5.2), bunkerMat);
           base.position.set(bx, 0.65, bz);
@@ -661,7 +728,11 @@ class TerrainManager {
           arch.rotation.z = Math.PI / 2;
           arch.rotation.y = Math.PI / 2;
           arch.position.set(bx, 1.25, bz);
-          chunk.add(base, arch);
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.8, 6), steelMat);
+          tower.position.set(bx + (bx < 0 ? 1.8 : -1.8), 1.4, bz - 1.6);
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), hazardRedMat);
+          beacon.position.set(bx + (bx < 0 ? 1.8 : -1.8), 2.85, bz - 1.6);
+          chunk.add(base, arch, tower, beacon);
         }
         for (const [ox, oz] of [[-8.6, -2.5], [-8.6, 0.8], [8.8, -11], [8.8, -7.8]]) {
           const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.9, 14), siloMat);
@@ -670,41 +741,63 @@ class TerrainManager {
           cap.position.set(ox, 2.0, oz);
           chunk.add(silo, cap);
         }
+        // 連接儲油槽的高架輸油管
+        for (const [px, pz] of [[-8.6, -0.85], [8.8, -9.4]]) {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.6, 8), steelMat);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(px, 1.2, pz);
+          chunk.add(pipe);
+        }
         for (const [rx, rz] of [[-12.0, 14], [12.0, 3]]) {
           const mesa = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.8, 1.8, 7), sandMat);
           mesa.position.set(rx, 0.9, rz);
           chunk.add(mesa);
         }
       } else if (stageKey === 'maglev') {
-        // 第 4 關：賽博龐克高空磁浮軌道（兩側發光玻璃摩天塔＋全息霓虹冠）
-        const cyberFacade = createBuildingFacadeMaps('#1b2440');
-        const cyberMat = new THREE.MeshStandardMaterial({
-          map: cyberFacade.map, emissive: 0xffffff, emissiveMap: cyberFacade.emissiveMap, emissiveIntensity: 1.2, roughness: 0.45, metalness: 0.5,
-        });
+        // 第 4 關：賽博龐克高空磁浮軌道（兩側發光玻璃摩天塔＋全息廣告看板＋跨軌磁浮龍門架）
+        const cyberMat = m.cyberBldg;
         for (const [mx, mz, isCyan] of [[-11.2, -12, true], [-10.8, 4, false], [11.2, -4, false], [10.8, 12, true]]) {
           const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.0, 3.8), cyberMat);
           tower.position.set(mx, 3.0, mz);
           const holo = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.22, 3.95), isCyan ? neonCyanMat : neonMagentaMat);
           holo.position.set(mx, 5.5, mz);
-          chunk.add(tower, holo);
+          const billboard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.4, 2.4), isCyan ? neonMagentaMat : neonCyanMat);
+          billboard.position.set(mx + (mx < 0 ? 1.85 : -1.85), 3.6, mz);
+          chunk.add(tower, holo, billboard);
         }
-      } else if (stageKey === 'jungle') {
-        // 第 5 關：暴風雨熱帶叢林峽谷（多層錯落有機樹冠海＋粗壯樹幹）
-        for (const [jx, jz] of [[-11.4, -12], [-9.2, -5], [-11.0, 3], [-9.4, 11], [11.2, -10], [9.4, -2], [11.4, 6], [9.2, 13]]) {
-          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.8, 6), trunkMat);
-          trunk.position.set(jx, 0.9, jz);
-          const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 9, 7), treeDarkMat);
-          c1.scale.set(1.1, 0.68, 1.1);
-          c1.position.set(jx, 1.9, jz);
-          const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 8, 6), treeLightMat);
-          c2.scale.set(1.1, 0.72, 1.0);
-          c2.position.set(jx + 0.75, 2.35, jz - 0.55);
-          chunk.add(trunk, c1, c2);
+        // 跨軌道磁浮高壓供電龍門架
+        for (const gz of [-8, 8]) {
+          const colL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 0.45), steelMat);
+          colL.position.set(-7.6, 1.4, gz);
+          const colR = colL.clone();
+          colR.position.x = 7.6;
+          const arch = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.28, 0.45), steelMat);
+          arch.position.set(0, 2.75, gz);
+          const neonBar = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.1, 0.14), gz < 0 ? neonCyanMat : neonMagentaMat);
+          neonBar.position.set(0, 2.55, gz + 0.25);
+          chunk.add(colL, colR, arch, neonBar);
+        }
+      } else if (stageKey === 'ocean') {
+        // 第 5 關：太平洋海上航空母艦艦隊（護衛神盾驅逐艦＋防空雷達艦島＋海上補給浮台與警示燈）
+        const deckLineMat = m.deckLine;
+        for (const [ox, oz] of [[-11.2, -9], [-10.6, 8], [11.2, -4], [10.8, 12]]) {
+          // 護衛艦船身＋斜角艦首＋神盾艦橋＋旋轉雷達桅杆
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 7.6), navalMat);
+          hull.position.set(ox, 0.45, oz);
+          const deckStripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 6.2), deckLineMat);
+          deckStripe.position.set(ox, 0.93, oz);
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.5, 2.4), steelMat);
+          bridge.position.set(ox + (ox < 0 ? -0.35 : 0.35), 1.45, oz - 0.6);
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.8, 6), acUnitMat);
+          mast.position.set(ox + (ox < 0 ? -0.35 : 0.35), 2.85, oz - 0.8);
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), hazardRedMat);
+          beacon.position.set(ox + (ox < 0 ? -0.35 : 0.35), 3.78, oz - 0.8);
+          chunk.add(hull, deckStripe, bridge, mast, beacon);
         }
       } else if (stageKey === 'volcano') {
-        // 第 6 關：火山熔岩地熱工廠（層狀玄武岩柱＋底部熾熱岩漿環＋鋼構塔）
-        const basaltMat = new THREE.MeshStandardMaterial({ color: 0x262120, roughness: 0.92, metalness: 0.1 });
-        const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+        // 第 6 關：火山熔岩地熱工廠（層狀玄武岩柱＋地熱抽氣管線＋冷卻塔＋熾熱岩漿環）
+        const basaltMat = m.basalt;
+        const lavaMat = m.lava;
         for (const [vx, vz] of [[-11.2, -10], [-10.2, 5], [11.0, -4], [10.6, 11]]) {
           const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.6, 3.8, 7), basaltMat);
           rock.position.set(vx, 1.9, vz);
@@ -713,29 +806,43 @@ class TerrainManager {
           const glow = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.22, 6, 12), lavaMat);
           glow.rotation.x = Math.PI / 2;
           glow.position.set(vx * 0.85, 0.15, vz + 1.8);
-          chunk.add(rock, subRock, glow);
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.4, 8), steelMat);
+          pipe.rotation.z = Math.PI / 2;
+          pipe.position.set(vx * 0.78, 1.4, vz - 1.2);
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), lavaMat);
+          beacon.position.set(vx, 3.9, vz);
+          chunk.add(rock, subRock, glow, pipe, beacon);
         }
       } else if (stageKey === 'glacier') {
-        // 第 7 關：極地冰川破冰基地（簇生主副冰峰＋極地雷達圓頂）
-        const iceMat = new THREE.MeshStandardMaterial({ color: 0xcbeafe, roughness: 0.22, metalness: 0.28 });
+        // 第 7 關：極地冰川破冰基地（深藍冰晶主副山脊＋核動力鋼構棧橋＋雷達圓頂與警示紅燈）
+        const iceMat = m.ice;
         for (const [gx, gz] of [[-11.4, -11], [-10.4, 6], [11.2, -6], [10.8, 10]]) {
           const spire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4.6, 5), iceMat);
           spire.position.set(gx, 2.3, gz);
           const sideSpire = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 5), iceMat);
           sideSpire.position.set(gx * 0.84, 1.3, gz + 1.5);
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), siloMat);
-          dome.position.set(gx * 0.78, 0.5, gz - 1.6);
-          chunk.add(spire, sideSpire, dome);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), siloMat);
+          dome.position.set(gx * 0.78, 0.55, gz - 1.6);
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), hazardRedMat);
+          beacon.position.set(gx * 0.78, 1.55, gz - 1.6);
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 1.4), steelMat);
+          pier.position.set(gx * 0.72, 0.2, gz);
+          chunk.add(spire, sideSpire, dome, beacon, pier);
         }
       } else {
-        // 第 8 關：黑洞邊緣星際戰艦墳場（裝甲貼圖破損星艦殘骸＋發光方尖碑）
+        // 第 8 關：黑洞邊緣星際戰艦墳場（破損星艦龍骨肋條殘骸＋發光方尖碑＋能量水晶簇）
         for (const [ax, az, isCyan] of [[-11.2, -10, true], [-10.5, 6, false], [11.2, -6, false], [10.6, 10, true]]) {
-          const hullWreck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 5.2), alienMat);
+          const hullWreck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 5.4), alienMat);
           hullWreck.position.set(ax, 1.2, az);
           hullWreck.rotation.set(0.18, 0.35, -0.22);
-          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), isCyan ? neonCyanMat : neonMagentaMat);
-          crystal.position.set(ax, 2.5, az);
-          chunk.add(hullWreck, crystal);
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 6, 12, Math.PI), steelMat);
+          rib.position.set(ax, 1.5, az + 0.8);
+          rib.rotation.y = 0.4;
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), isCyan ? neonCyanMat : neonMagentaMat);
+          crystal.position.set(ax, 2.7, az);
+          const smallCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), isCyan ? neonMagentaMat : neonCyanMat);
+          smallCrystal.position.set(ax + (ax < 0 ? 1.2 : -1.2), 1.4, az - 1.4);
+          chunk.add(hullWreck, rib, crystal, smallCrystal);
         }
       }
 
@@ -745,76 +852,38 @@ class TerrainManager {
     }
   }
 
-  _buildClouds() {
-    const cloudTex = createCloudTexture();
-    const cloudGeo = new THREE.PlaneGeometry(16, 16);
-    cloudGeo.rotateX(-Math.PI / 2);
-
-    for (let i = 0; i < 6; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        map: cloudTex,
-        color: 0xa5d8ff,
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(cloudGeo, mat);
-      const scale = 0.9 + Math.random() * 0.7;
-      mesh.scale.setScalar(scale);
-      mesh.position.set(
-        ((i % 3) - 1) * 6.5 + (Math.random() - 0.5) * 3,
-        WORLD.AIR_Y + 4.0 + (i % 2) * 1.2,
-        -16 + i * 6.5
-      );
-      this.scene.add(mesh);
-      this.cloudMaterials.push(mat);
-      this.clouds.push({ mesh, speed: WORLD.SCROLL_SPEED * (1.4 + Math.random() * 0.25) });
-    }
-  }
-
   applyTheme(theme) {
     this.currentTheme = theme;
     const isNight = theme === 'night';
     const sk = this.currentStageKey;
 
+    // 經典街機彈幕視覺規範：壓低地面明度（比空中戰機與子彈暗 35%~45%），確保在任何關卡都能一眼看清子彈
     if (sk === 'city') {
-      this.groundMat.color.setHex(isNight ? 0x3b4d72 : 0xffffff);
+      this.groundMat.color.setHex(isNight ? 0x2b3957 : 0x6f8096);
+    } else if (sk === 'skyfort') {
+      this.groundMat.color.setHex(isNight ? 0x3b5375 : 0x637c99);
     } else if (sk === 'desert') {
-      this.groundMat.color.setHex(isNight ? 0x856a4e : 0xffffff);
-    } else if (sk === 'skyfort' || sk === 'glacier') {
-      this.groundMat.color.setHex(isNight ? 0x7aa2d4 : 0xffffff);
-    } else if (sk === 'jungle') {
-      this.groundMat.color.setHex(isNight ? 0x567a64 : 0xdbeee0);
+      this.groundMat.color.setHex(isNight ? 0x544230 : 0x8c7356);
+    } else if (sk === 'maglev') {
+      this.groundMat.color.setHex(isNight ? 0x4a5578 : 0x697696);
+    } else if (sk === 'ocean') {
+      // 太平洋海上航空母艦艦隊：沉穩深邃海軍藍，彈幕清晰突出
+      this.groundMat.color.setHex(isNight ? 0x263b57 : 0x567494);
     } else if (sk === 'volcano') {
-      this.groundMat.color.setHex(0xffdfd0);
+      this.groundMat.color.setHex(isNight ? 0x52342c : 0x855f52);
+    } else if (sk === 'glacier') {
+      // 極地冰川壓成深邃冷冽冰藍，徹底解決白雪刺眼導致看不到子彈的問題
+      this.groundMat.color.setHex(isNight ? 0x364f6e : 0x5c7c9e);
     } else {
-      // maglev / blackhole 保持高對比深邃夜色
-      this.groundMat.color.setHex(0xd8e8ff);
+      // blackhole 保持高對比深邃星際暗紫
+      this.groundMat.color.setHex(isNight ? 0x3c3259 : 0x605482);
     }
 
     for (const bm of this.bldgMaterials) {
-      bm.emissiveIntensity = isNight ? 1.65 : 0.35;
+      bm.emissiveIntensity = isNight ? 1.45 : 0.3;
     }
     for (const trim of this.neonTrimMeshes) {
       trim.visible = isNight;
-    }
-    for (const cm of this.cloudMaterials) {
-      if (sk === 'blackhole') {
-        cm.color.setHex(0x8b5cf6);
-        cm.opacity = 0.28;
-      } else if (sk === 'volcano') {
-        cm.color.setHex(0xff7b39);
-        cm.opacity = 0.26;
-      } else if (sk === 'desert') {
-        cm.color.setHex(0xfde68a);
-        cm.opacity = 0.3;
-      } else if (sk === 'skyfort') {
-        cm.color.setHex(0xe0f2fe);
-        cm.opacity = 0.56;
-      } else {
-        cm.color.setHex(isNight ? 0x8cc8ff : 0xffffff);
-        cm.opacity = isNight ? 0.36 : 0.48;
-      }
     }
   }
 
@@ -824,13 +893,6 @@ class TerrainManager {
       c.position.z += WORLD.SCROLL_SPEED * dt;
       if (c.position.z > WORLD.CHUNK_LENGTH * 1.5) {
         c.position.z -= totalSpan;
-      }
-    }
-    for (const cl of this.clouds) {
-      cl.mesh.position.z += cl.speed * dt;
-      if (cl.mesh.position.z > 24) {
-        cl.mesh.position.z = -30;
-        cl.mesh.position.x = (Math.random() - 0.5) * 18;
       }
     }
   }
@@ -845,7 +907,8 @@ class SkyThunderGame {
     this.twoPlayerMode = false;
     this.cityTheme = 'day'; // 預設為日間寫實模式
     this.difficultyId = 'normal'; // 'easy' | 'normal' | 'hard'
-    this.currentStageIdx = 0; // 0..3
+    this.currentStageIdx = 0; // 0..7
+    this.campaignLoadout = null; // 紀錄通關後繼承至下一關的武器與分數狀態
     this.selectedFighterId = FIGHTER_ROSTER[0].id;
     this.elapsed = 0;
     this.hintTimer = 0;
@@ -879,7 +942,8 @@ class SkyThunderGame {
   _initThree() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b1629);
-    this.scene.fog = new THREE.Fog(0x0b1629, 36, 78);
+    // 移除全域遠景霧氣，保持各關卡地形與建築清晰銳利
+    this.scene.fog = null;
 
     // 2.5D 固定斜角俯視鏡頭（Y 高處往 -Z 前方微傾）
     const w = this.container.clientWidth || window.innerWidth;
@@ -1028,10 +1092,14 @@ class SkyThunderGame {
       touchHint: document.getElementById('touch-hint'),
       aiBoostHint: document.getElementById('ai-boost-hint'),
       btnNextStage: document.getElementById('btn-next-stage'),
+      btnRetry: document.getElementById('btn-retry'),
       btnMute: document.getElementById('btn-mute'),
       btnPauseMute: document.getElementById('btn-pause-mute'),
       resultTitle: document.getElementById('result-title'),
       resultBadge: document.getElementById('result-badge'),
+      campaignClearBanner: document.getElementById('campaign-clear-banner'),
+      campaignRank: document.getElementById('campaign-rank'),
+      campaignClearDesc: document.getElementById('campaign-clear-desc'),
       resultP1: document.getElementById('result-p1-score'),
       resultP2Row: document.getElementById('result-p2-row'),
       resultP2: document.getElementById('result-p2-score'),
@@ -1092,13 +1160,32 @@ class SkyThunderGame {
     });
     this.setDifficulty(this.difficultyId);
 
-    document.getElementById('btn-start').addEventListener('click', () => this.startGame(false));
+    document.getElementById('btn-start').addEventListener('click', () => {
+      // 若剛通關上一關且選擇的是緊接著的下一關，自動保留武器與分數進度
+      const canContinue =
+        this.campaignLoadout &&
+        this.campaignLoadout.nextStageIdx === this.currentStageIdx &&
+        this.campaignLoadout.fighterId === this.selectedFighterId;
+      this.startGame(Boolean(canContinue));
+    });
     document.getElementById('btn-resume').addEventListener('click', () => this.resumeGame());
-    document.getElementById('btn-restart-pause').addEventListener('click', () => this.startGame(false));
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      this.campaignLoadout = null;
+      this.startGame(false);
+    });
     document.getElementById('btn-menu-pause').addEventListener('click', () => this.showMenu());
-    document.getElementById('btn-retry').addEventListener('click', () => this.startGame(false));
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      this.campaignLoadout = null;
+      // 若剛全破第 8 關，點擊重新挑戰則從第 1 關全新開局，避免無限重複第 8 關
+      if (this.state === 'clear' && this.currentStageIdx >= STAGES.length - 1) {
+        this.currentStageIdx = 0;
+        this._syncStageButtons();
+      }
+      this.startGame(false);
+    });
     document.getElementById('btn-next-stage').addEventListener('click', () => {
       this.currentStageIdx = Math.min(STAGES.length - 1, this.currentStageIdx + 1);
+      this._syncStageButtons();
       this.startGame(true);
     });
     document.getElementById('btn-back-menu').addEventListener('click', () => this.showMenu());
@@ -1169,12 +1256,12 @@ class SkyThunderGame {
     });
 
     this.scene.background.setHex(isNight ? 0x050918 : 0x0b1629);
-    this.scene.fog.color.setHex(isNight ? 0x050918 : 0x0b1629);
-    this.hemiLight.color.setHex(isNight ? 0x7cb3ff : 0xbbe1ff);
-    this.hemiLight.groundColor.setHex(isNight ? 0x181030 : 0x26382b);
-    this.hemiLight.intensity = isNight ? 0.72 : 0.98;
-    this.dirLight.color.setHex(isNight ? 0xc2ddff : 0xfff5e4);
-    this.dirLight.intensity = isNight ? 1.15 : 1.4;
+    if (this.scene.fog) this.scene.fog.color.setHex(isNight ? 0x050918 : 0x0b1629);
+    this.hemiLight.color.setHex(isNight ? 0x6ea6f5 : 0xa3c8eb);
+    this.hemiLight.groundColor.setHex(isNight ? 0x120c24 : 0x1f2d24);
+    this.hemiLight.intensity = isNight ? 0.56 : 0.78;
+    this.dirLight.color.setHex(isNight ? 0xb4d0f5 : 0xf2e8d5);
+    this.dirLight.intensity = isNight ? 0.92 : 1.12;
     this.terrain.applyTheme(theme);
   }
 
@@ -1252,6 +1339,12 @@ class SkyThunderGame {
 
   /* ================== 遊戲流程狀態切換 ================== */
 
+  _syncStageButtons() {
+    document.querySelectorAll('.toggle-btn[data-stage]').forEach((el) => {
+      el.classList.toggle('active', Number(el.dataset.stage) === this.currentStageIdx);
+    });
+  }
+
   startGame(keepProgress = false) {
     this.audio.init();
     this.weapons.reset();
@@ -1263,28 +1356,65 @@ class SkyThunderGame {
     this.director.reset(stageCfg, diffCfg);
 
     if (!keepProgress) {
+      this.campaignLoadout = null;
       this.p1.reset(true, this.selectedFighterId);
-      // 2P 固定使用獨立專屬前掠翼王牌機 FSW-47 翡翠金鷲
+      // 2P 固定使用獨立專屬前掠翼王牌機 YF-24 銀翼蒼鷹
       this.p2.reset(this.twoPlayerMode, 'berkut_2p');
     } else {
-      // 進入下一關保留分數與武器等級，並補充炸彈
+      // 進入下一關完整保留 1P / 2P 武器種類、等級、副武器與累積分數，並恢復機體狀態
+      const saved = this.campaignLoadout;
+      if (saved && saved.fighterId === this.selectedFighterId) {
+        this.p1.weaponType = saved.p1.weaponType;
+        this.p1.weaponLevel = saved.p1.weaponLevel;
+        this.p1.subType = saved.p1.subType;
+        this.p1.subLevel = saved.p1.subLevel;
+        this.p1.score = saved.p1.score;
+        this.p1.lives = Math.max(saved.p1.lives, 1);
+        this.p1.bombs = Math.max(saved.p1.bombs, 3);
+      }
+      this.p1.enabled = true;
+      this.p1.alive = true;
+      this.p1.lives = Math.max(this.p1.lives, 1);
+      this.p1.bombs = Math.max(this.p1.bombs, 3);
+      this.p1.respawnTimer = 0;
+      this.p1.bombCooldown = 0;
+      this.p1.mainCooldown = 0;
+      this.p1.subCooldown = 0;
       this.p1.x = this.twoPlayerMode ? -1.8 : 0;
       this.p1.z = 8.6;
       this.p1.targetX = this.p1.x;
       this.p1.targetZ = this.p1.z;
-      this.p1.bombs = Math.max(this.p1.bombs, 3);
-      this.p1.invulnTimer = 2.0;
+      this.p1.invulnTimer = 2.2;
+      this.p1.mesh.visible = true;
+      this.p1.shadow.visible = true;
+      this.p1.mesh.position.set(this.p1.x, WORLD.AIR_Y, this.p1.z);
+
       if (this.twoPlayerMode) {
+        if (saved && saved.p2) {
+          this.p2.weaponType = saved.p2.weaponType;
+          this.p2.weaponLevel = saved.p2.weaponLevel;
+          this.p2.subType = saved.p2.subType;
+          this.p2.subLevel = saved.p2.subLevel;
+          this.p2.score = saved.p2.score;
+        }
+        this.p2.enabled = true;
         this.p2.alive = true;
         this.p2.lives = Math.max(this.p2.lives, 2);
         this.p2.bombs = Math.max(this.p2.bombs, 3);
+        this.p2.respawnTimer = 0;
+        this.p2.bombCooldown = 0;
         this.p2.x = 2.6;
         this.p2.z = 8.6;
         this.p2.targetX = 2.6;
         this.p2.targetZ = 8.6;
+        this.p2.invulnTimer = 2.2;
         this.p2.mesh.visible = true;
         this.p2.shadow.visible = true;
+        this.p2.mesh.position.set(this.p2.x, WORLD.AIR_Y, this.p2.z);
+      } else {
+        this.p2.setEnabled(false);
       }
+      this.campaignLoadout = null;
     }
     if (!this.twoPlayerMode) {
       this.p1.x = 0;
@@ -1335,17 +1465,66 @@ class SkyThunderGame {
 
     const stageCfg = STAGES[this.currentStageIdx] || STAGES[0];
     const hasNext = cleared && this.currentStageIdx < STAGES.length - 1;
+    const nextStage = hasNext ? STAGES[this.currentStageIdx + 1] : null;
+
+    if (hasNext) {
+      // 儲存通關當下的完整武裝與分數，確保無論直接點「進入下一關」或回選單選下一關都能完整繼承
+      this.campaignLoadout = {
+        nextStageIdx: this.currentStageIdx + 1,
+        fighterId: this.selectedFighterId,
+        p1: {
+          weaponType: this.p1.weaponType,
+          weaponLevel: this.p1.weaponLevel,
+          subType: this.p1.subType,
+          subLevel: this.p1.subLevel,
+          score: this.p1.score,
+          lives: Math.max(1, this.p1.lives),
+          bombs: Math.max(3, this.p1.bombs),
+        },
+        p2: {
+          weaponType: this.p2.weaponType,
+          weaponLevel: this.p2.weaponLevel,
+          subType: this.p2.subType,
+          subLevel: this.p2.subLevel,
+          score: this.p2.score,
+        },
+      };
+      this.ui.btnNextStage.textContent = `進入第 ${nextStage.id} 關：${nextStage.shortName}（保留武器）`;
+    } else {
+      this.campaignLoadout = null;
+    }
+
+    const isCampaignComplete = cleared && !hasNext;
     this.ui.resultBadge.textContent = cleared
       ? hasNext
-        ? `${stageCfg.shortName} MISSION ACCOMPLISHED`
-        : 'ALL 4 STAGES CONQUERED!'
+        ? `戰役進度 ${stageCfg.id} / ${STAGES.length}｜${stageCfg.shortName} MISSION ACCOMPLISHED`
+        : '🏆 CAMPAIGN COMPLETE — ALL 8 STAGES CONQUERED!'
       : `${stageCfg.shortName} MISSION FAILED`;
-    this.ui.resultTitle.textContent = cleared ? (hasNext ? `STAGE ${stageCfg.id} CLEAR!` : 'ALL STAGES CLEAR!') : 'GAME OVER';
+    this.ui.resultTitle.textContent = cleared
+      ? hasNext
+        ? `STAGE ${stageCfg.id} CLEAR!`
+        : '全戰域制空制霸！'
+      : 'GAME OVER';
+
+    const total = this.p1.score + (this.twoPlayerMode ? this.p2.score : 0);
+    if (this.ui.campaignClearBanner) {
+      this.ui.campaignClearBanner.classList.toggle('hidden', !isCampaignComplete);
+      if (isCampaignComplete) {
+        const diffCfg = DIFFICULTY_CFG[this.difficultyId] || DIFFICULTY_CFG.normal;
+        const fighter = FIGHTER_ROSTER.find((f) => f.id === this.selectedFighterId) || FIGHTER_ROSTER[0];
+        const rank = total >= 120000 ? 'ACE RANK S+' : total >= 70000 ? 'ACE RANK S' : 'ACE RANK A';
+        this.ui.campaignRank.textContent = `★ ${rank} ★`;
+        this.ui.campaignClearDesc.textContent = `已連續制霸 1~8 關（都市前線 → 黑洞墳場）｜難度：${diffCfg.name}｜戰機：${fighter.code} ${fighter.name}`;
+      }
+    }
+
     this.ui.btnNextStage.classList.toggle('hidden', !hasNext);
+    // 過關且有下一關時隱藏「再次出擊」避免誤按重置武器；全破第 8 關時改為「從第 1 關重新挑戰」絕不重複第 8 關
+    this.ui.btnRetry.classList.toggle('hidden', hasNext);
+    this.ui.btnRetry.textContent = isCampaignComplete ? '從第 1 關重新挑戰（NEW CAMPAIGN）' : '再次出擊';
     this.ui.resultP1.textContent = String(Math.floor(this.p1.score)).padStart(6, '0');
     this.ui.resultP2Row.classList.toggle('hidden', !this.twoPlayerMode);
     this.ui.resultP2.textContent = String(Math.floor(this.p2.score)).padStart(6, '0');
-    const total = this.p1.score + (this.twoPlayerMode ? this.p2.score : 0);
     this.ui.resultTotal.textContent = String(Math.floor(total)).padStart(6, '0');
 
     this.ui.result.classList.remove('hidden');

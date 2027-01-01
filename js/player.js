@@ -5,8 +5,8 @@
  */
 
 import * as THREE from 'three';
-import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, P2_EXCLUSIVE_FIGHTER, SUB_TYPES, WEAPON_CFG, PICKUP_CFG } from './config.js';
-import { createPBRArmorMaps } from './sprites.js';
+import { WORLD, PLAYER_CFG, FIGHTER_ROSTER, P2_EXCLUSIVE_FIGHTER, SUB_TYPES, WEAPON_CFG, PICKUP_CFG } from './config.js?v=20270101';
+import { createPBRArmorMaps } from './sprites.js?v=20270101';
 
 const fighterPBRCache = new Map();
 function getFighterPBR(key, baseHex, accentHex) {
